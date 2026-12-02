@@ -1966,7 +1966,7 @@ if(node.type === 'admin-data-entry'){
         return;
       }
 
-      stack.push({type:'admin-dashboard',label:'تحكم المشرفين',adminPassword:password.value,users:data.users||[]});
+      stack[stack.length-1]={type:'admin-dashboard',label:'تحكم المشرفين',adminPassword:password.value,users:data.users||[]};
       render();
 
     } catch(error) {
