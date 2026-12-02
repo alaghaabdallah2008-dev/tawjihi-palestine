@@ -28,11 +28,11 @@ module.exports = async (req,res) => {
       const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
       if (!sessions?.length) return h.json(res,400,{error:'ابدأ الاختبار أولاً.'});
       const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
-      if (Date.now()>deadline+15000) return h.json(res,400,{error:'انتهى الوقت المحدد للاختبار.'});
+      const timeExpired=Date.now()>deadline+15000;
       const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id');
       if (existing?.length) return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار.'});
       const questions=Array.isArray(exam.questions)?exam.questions:[];
-      const answers=body.answers&&typeof body.answers==='object'?body.answers:{};
+      const answers=!timeExpired && body.answers&&typeof body.answers==='object'?body.answers:{};
       let correct=0;
       questions.forEach((q,i)=>{if(Number(answers[i])===Number(q.correct)) correct++;});
       const score=questions.length?Math.round(correct/questions.length*10000)/100:0;
