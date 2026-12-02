@@ -7,10 +7,11 @@ module.exports = async (req,res) => {
       const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released&order=created_at.desc');
       const safe=(exams||[]).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released}));
       const done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
+      const sessions=await h.db('exam_sessions?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,started_at');
       const byId=Object.fromEntries((done||[]).map(x=>[x.exam_id,x]));
       const visibleResults={};
       for (const e of exams||[]) { const r=byId[e.id]; if (!r) continue; const released=e.results_released || e.result_mode==='immediate' || (e.result_mode==='scheduled' && e.results_release_at && new Date(e.results_release_at)<=new Date()); if (released) visibleResults[e.id]=r; }
-      return h.json(res,200,{exams:safe,submitted:(done||[]).map(x=>x.exam_id),results:visibleResults});
+      return h.json(res,200,{exams:safe,submitted:(done||[]).map(x=>x.exam_id),sessions:sessions||[],results:visibleResults});
     }
     if (req.method==='POST') {
       const body=h.bodyOf(req);
@@ -18,6 +19,16 @@ module.exports = async (req,res) => {
       const exams=await h.db('exams?id=eq.'+encodeURIComponent(examId)+'&is_published=eq.true&select=*');
       const exam=exams?.[0];
       if (!exam) return h.json(res,404,{error:'الاختبار غير متاح حالياً.'});
+      if (body.action==='start') {
+        const prior=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
+        if (prior?.length) return h.json(res,200,{started_at:prior[0].started_at});
+        const started=await h.db('exam_sessions?select=started_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({exam_id:examId,student_id:user.id})});
+        return h.json(res,201,{started_at:started?.[0]?.started_at});
+      }
+      const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
+      if (!sessions?.length) return h.json(res,400,{error:'ابدأ الاختبار أولاً.'});
+      const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
+      if (Date.now()>deadline+15000) return h.json(res,400,{error:'انتهى الوقت المحدد للاختبار.'});
       const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id');
       if (existing?.length) return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار.'});
       const questions=Array.isArray(exam.questions)?exam.questions:[];
