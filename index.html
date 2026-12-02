@@ -1946,14 +1946,20 @@ if(node.type === 'admin-data-entry'){
         return;
       }
 
-      message.textContent = 'عدد الطلاب المسجلين: ' + data.count;
-      const inboxButton = document.createElement('button');
-      inboxButton.type = 'button';
-      inboxButton.textContent = 'عرض استفسارات الطلاب';
-      inboxButton.style.cssText = 'display:block;width:100%;margin:14px 0;padding:13px;border:0;border-radius:10px;background:#c9a24b;color:#172943;font-family:inherit;font-weight:bold;cursor:pointer;';
+      message.textContent = 'تم تسجيل الدخول بنجاح. اختر القسم المطلوب:';
+      const actionBar = document.createElement('div');
+      actionBar.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0;';
+      const makeAdminAction = (icon, label) => {
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.innerHTML = '<span style="display:block;font-size:30px;line-height:1.3;margin-bottom:7px;">' + icon + '</span><span>' + label + '</span>';
+        action.style.cssText = 'min-height:112px;padding:16px 10px;border:1px solid #d8c28d;border-radius:16px;background:linear-gradient(145deg,#fff,#f7f2e6);color:#172943;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 5px 16px rgba(23,41,67,.08);';
+        actionBar.appendChild(action);
+        return action;
+      };
+      const inboxButton = makeAdminAction('💬','استفسارات الطلاب');
       inboxButton.onclick = () => { stack.push({type:'admin-inquiries',label:'استفسارات الطلاب',adminPassword:password.value}); render(); };
-      results.appendChild(inboxButton);
-
+      const studentsButton = makeAdminAction('👨‍🎓','الطلاب المسجلون');
 
       const table = document.createElement('table');
 
@@ -2044,7 +2050,13 @@ tableWrapper.style.cssText = `
 `;
 
 tableWrapper.appendChild(table);
-results.appendChild(tableWrapper);
+tableWrapper.style.display = 'none';
+studentsButton.onclick = () => {
+  const isVisible = tableWrapper.style.display !== 'none';
+  tableWrapper.style.display = isVisible ? 'none' : 'block';
+  studentsButton.innerHTML = '<span style="display:block;font-size:30px;line-height:1.3;margin-bottom:7px;">👨‍🎓</span><span>' + (isVisible ? 'الطلاب المسجلون' : 'إخفاء الطلاب') + '</span>';
+};
+results.append(actionBar, tableWrapper);
 
     } catch(error) {
       message.textContent = 'حدث خطأ في الاتصال بالخادم.';
