@@ -1,0 +1,31 @@
+const h = require('./_lib/inquiries');
+module.exports = async (req,res) => {
+  try {
+    const user=await h.studentFromRequest(req);
+    if (!user?.id) return h.json(res,401,{error:'سجّل الدخول أولاً.'});
+    if (req.method==='GET') {
+      const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at&order=created_at.desc');
+      const safe=(exams||[]).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options}))}));
+      const done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
+      return h.json(res,200,{exams:safe,submitted:(done||[]).map(x=>x.exam_id)});
+    }
+    if (req.method==='POST') {
+      const body=h.bodyOf(req);
+      const examId=String(body.exam_id||'');
+      const exams=await h.db('exams?id=eq.'+encodeURIComponent(examId)+'&is_published=eq.true&select=*');
+      const exam=exams?.[0];
+      if (!exam) return h.json(res,404,{error:'الاختبار غير متاح حالياً.'});
+      const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id');
+      if (existing?.length) return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار.'});
+      const questions=Array.isArray(exam.questions)?exam.questions:[];
+      const answers=body.answers&&typeof body.answers==='object'?body.answers:{};
+      let correct=0;
+      questions.forEach((q,i)=>{if(Number(answers[i])===Number(q.correct)) correct++;});
+      const score=questions.length?Math.round(correct/questions.length*10000)/100:0;
+      const name=user.user_metadata?.full_name||user.user_metadata?.name||'طالب';
+      const rows=await h.db('exam_results?select=id,score,total_questions,correct_count,submitted_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({exam_id:examId,student_id:user.id,student_name:name,student_email:user.email||'',answers,score,total_questions:questions.length,correct_count:correct})});
+      return h.json(res,201,{submitted:true,result:rows?.[0]||null});
+    }
+    return h.json(res,405,{error:'Method not allowed'});
+  } catch(e) { return h.json(res,500,{error:e.message||'حدث خطأ في الخادم.'}); }
+};
