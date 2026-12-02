@@ -38,3 +38,15 @@ alter table public.exams enable row level security;
 alter table public.exam_results enable row level security;
 revoke all on public.exams, public.exam_results from anon, authenticated;
 grant all on public.exams, public.exam_results to service_role;
+
+-- Server-side exam start tracking enforces the configured time limit.
+create table if not exists public.exam_sessions (
+  id uuid primary key default gen_random_uuid(),
+  exam_id uuid not null references public.exams(id) on delete cascade,
+  student_id uuid not null references auth.users(id) on delete cascade,
+  started_at timestamptz not null default now(),
+  unique (exam_id, student_id)
+);
+alter table public.exam_sessions enable row level security;
+revoke all on public.exam_sessions from anon, authenticated;
+grant all on public.exam_sessions to service_role;
