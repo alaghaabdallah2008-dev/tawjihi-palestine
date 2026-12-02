@@ -1973,6 +1973,8 @@ async function renderStudentExams(main){
     });
   }catch(e){inquiryStatus(status,e.message,true);}
   async function startExam(ex,card){
+    let session;
+    try{session=await examStudentCall('POST',{action:'start',exam_id:ex.id});}catch(e){inquiryStatus(status,e.message,true);return;}
     card.replaceChildren();
     card.appendChild(inquiryEl('h3',ex.title));
     card.appendChild(inquiryEl('p','المدة المحددة: '+ex.duration_minutes+' دقيقة. يسمح بتقديم محاولة واحدة فقط. احرص على تسليم إجاباتك قبل انتهاء الوقت.'));
@@ -1990,8 +1992,10 @@ async function renderStudentExams(main){
     const timer=inquiryEl('div','الوقت المتبقي: '+ex.duration_minutes+' دقيقة');timer.style.cssText='color:#e8c977;font-weight:800;margin:12px 0;';
     const submit=inquiryButton('تسليم الاختبار',send);
     card.append(form,timer,submit);
-    let remaining=Math.max(1,Number(ex.duration_minutes)||30)*60;
-    const interval=setInterval(()=>{remaining--;timer.textContent='الوقت المتبقي: '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');if(remaining<=0){clearInterval(interval);send();}},1000);
+    const deadline=new Date(session.started_at).getTime()+Math.max(1,Number(ex.duration_minutes)||30)*60000;
+    let remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+    const showTime=()=>{timer.textContent='الوقت المتبقي: '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');};showTime();
+    const interval=setInterval(()=>{remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));showTime();if(remaining<=0){clearInterval(interval);send();}},500);
     let sending=false;
     async function send(){
       if(sending)return;sending=true;submit.disabled=true;clearInterval(interval);
