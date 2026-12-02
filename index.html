@@ -1961,102 +1961,11 @@ if(node.type === 'admin-data-entry'){
       inboxButton.onclick = () => { stack.push({type:'admin-inquiries',label:'استفسارات الطلاب',adminPassword:password.value}); render(); };
       const studentsButton = makeAdminAction('👨‍🎓','الطلاب المسجلون');
 
-      const table = document.createElement('table');
-
-table.style.cssText = `
-  width:100%;
-  border-collapse:collapse;
-min-width:0;
-table-layout:fixed;
-  color:#172943;
-  text-align:center;
-  background:white;
-`;
-
-const thead = document.createElement('thead');
-thead.innerHTML = `
-  <tr style="background:#172943;color:#e8c977;">
-    <th style="padding:14px;">الطالب</th>
-    <th style="padding:14px;">البريد الإلكتروني</th>
-    <th style="padding:14px;">تاريخ التسجيل</th>
-    <th style="padding:14px;">آخر تسجيل دخول</th>
-  </tr>
-`;
-
-const tbody = document.createElement('tbody');
-
-data.users.forEach((user) => {
-  const tr = document.createElement('tr');
-  tr.style.borderBottom = '1px solid #e5e7eb';
-
-  const student = document.createElement('td');
-  student.style.padding = '12px';
-
-  const studentBox = document.createElement('div');
-  studentBox.style.cssText = `
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    gap:10px;
-  `;
-
-  const avatar = document.createElement('img');
-  avatar.src = user.avatar || 'https://ui-avatars.com/api/?name=Student&background=172943&color=e8c977';
-  avatar.alt = 'صورة الطالب';
-  avatar.style.cssText = `
-    width:42px;
-    height:42px;
-    border-radius:50%;
-    object-fit:cover;
-    border:2px solid #c9a24b;
-  `;
-
-  const name = document.createElement('strong');
-  name.textContent = user.name || 'طالب';
-
-  studentBox.append(avatar, name);
-  student.appendChild(studentBox);
-
-  const email = document.createElement('td');
-  email.textContent = user.email || 'غير متوفر';
-  email.style.padding = '12px';
-
-  const created = document.createElement('td');
-  created.textContent = user.created_at
-    ? new Date(user.created_at).toLocaleString('ar')
-    : 'غير متوفر';
-  created.style.padding = '12px';
-
-  const lastLogin = document.createElement('td');
-  lastLogin.textContent = user.last_sign_in_at
-    ? new Date(user.last_sign_in_at).toLocaleString('ar')
-    : 'لم يسجل دخولاً';
-  lastLogin.style.padding = '12px';
-
-  tr.append(student, email, created, lastLogin);
-  tbody.appendChild(tr);
-});
-
-table.append(thead, tbody);
-
-const tableWrapper = document.createElement('div');
-tableWrapper.style.cssText = `
-  width:100%;
-  overflow-x:hidden;
-  border-radius:14px;
-  border:1px solid #e5e7eb;
-  box-shadow:0 5px 20px rgba(23,41,67,.08);
-  background:white;
-`;
-
-tableWrapper.appendChild(table);
-tableWrapper.style.display = 'none';
-studentsButton.onclick = () => {
-  const isVisible = tableWrapper.style.display !== 'none';
-  tableWrapper.style.display = isVisible ? 'none' : 'block';
-  studentsButton.innerHTML = '<span style="display:block;font-size:30px;line-height:1.3;margin-bottom:7px;">👨‍🎓</span><span>' + (isVisible ? 'الطلاب المسجلون' : 'إخفاء الطلاب') + '</span>';
-};
-results.append(actionBar, tableWrapper);
+      studentsButton.onclick = () => {
+        stack.push({type:'admin-students',label:'الطلاب المسجلون',users:data.users||[]});
+        render();
+      };
+      results.appendChild(actionBar);
 
     } catch(error) {
       message.textContent = 'حدث خطأ في الاتصال بالخادم.';
@@ -2068,6 +1977,55 @@ results.append(actionBar, tableWrapper);
 
   return;
 }
+  if(node.type === 'admin-students'){
+    const title=document.createElement('div');
+    title.className='page-title';
+    title.textContent='الطلاب المسجلون';
+    main.appendChild(title);
+    const users=Array.isArray(node.users)?node.users:[];
+    const table=document.createElement('table');
+    table.style.cssText='width:100%;border-collapse:collapse;table-layout:fixed;color:#172943;text-align:center;background:white;font-size:13px;';
+    const thead=document.createElement('thead');
+    thead.innerHTML='<tr style="background:#172943;color:#e8c977;"><th style="padding:10px;">الطالب</th><th style="padding:10px;">البريد الإلكتروني</th><th style="padding:10px;">تاريخ التسجيل</th><th style="padding:10px;">آخر تسجيل دخول</th></tr>';
+    const tbody=document.createElement('tbody');
+    users.forEach(user=>{
+      const tr=document.createElement('tr');
+      tr.style.borderBottom='1px solid #e5e7eb';
+      const student=document.createElement('td');
+      student.style.cssText='padding:10px;overflow-wrap:anywhere;';
+      const avatar=document.createElement('img');
+      avatar.src=user.avatar||'https://ui-avatars.com/api/?name=Student&background=172943&color=e8c977';
+      avatar.alt='صورة الطالب';
+      avatar.style.cssText='width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #c9a24b;display:block;margin:0 auto 5px;';
+      const name=document.createElement('strong');
+      name.textContent=user.name||'طالب';
+      student.append(avatar,name);
+      const email=document.createElement('td');
+      email.textContent=user.email||'غير متوفر';
+      email.style.cssText='padding:10px;overflow-wrap:anywhere;';
+      const created=document.createElement('td');
+      created.textContent=user.created_at?new Date(user.created_at).toLocaleString('ar'):'غير متوفر';
+      created.style.cssText='padding:10px;overflow-wrap:anywhere;';
+      const last=document.createElement('td');
+      last.textContent=user.last_sign_in_at?new Date(user.last_sign_in_at).toLocaleString('ar'):'لم يسجل دخولاً';
+      last.style.cssText='padding:10px;overflow-wrap:anywhere;';
+      tr.append(student,email,created,last);
+      tbody.appendChild(tr);
+    });
+    table.append(thead,tbody);
+    const wrap=document.createElement('div');
+    wrap.style.cssText='width:100%;overflow-x:auto;border-radius:14px;border:1px solid #e5e7eb;box-shadow:0 5px 20px rgba(23,41,67,.08);background:white;';
+    wrap.appendChild(table);
+    main.appendChild(wrap);
+    if(!users.length){
+      const empty=document.createElement('div');
+      empty.className='placeholder';
+      empty.textContent='لا يوجد طلاب مسجلون حالياً.';
+      main.appendChild(empty);
+    }
+    return;
+  }
+
   if(node.type === 'about'){
     const title = document.createElement('div');
     title.className='page-title';
