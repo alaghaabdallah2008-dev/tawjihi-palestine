@@ -4,10 +4,13 @@ module.exports = async (req,res) => {
     const user=await h.studentFromRequest(req);
     if (!user?.id) return h.json(res,401,{error:'سجّل الدخول أولاً.'});
     if (req.method==='GET') {
-      const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at&order=created_at.desc');
-      const safe=(exams||[]).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options}))}));
+      const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released&order=created_at.desc');
+      const safe=(exams||[]).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released}));
       const done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
-      return h.json(res,200,{exams:safe,submitted:(done||[]).map(x=>x.exam_id)});
+      const byId=Object.fromEntries((done||[]).map(x=>[x.exam_id,x]));
+      const visibleResults={};
+      for (const e of exams||[]) { const r=byId[e.id]; if (!r) continue; const released=e.results_released || e.result_mode==='immediate' || (e.result_mode==='scheduled' && e.results_release_at && new Date(e.results_release_at)<=new Date()); if (released) visibleResults[e.id]=r; }
+      return h.json(res,200,{exams:safe,submitted:(done||[]).map(x=>x.exam_id),results:visibleResults});
     }
     if (req.method==='POST') {
       const body=h.bodyOf(req);
@@ -24,7 +27,8 @@ module.exports = async (req,res) => {
       const score=questions.length?Math.round(correct/questions.length*10000)/100:0;
       const name=user.user_metadata?.full_name||user.user_metadata?.name||'طالب';
       const rows=await h.db('exam_results?select=id,score,total_questions,correct_count,submitted_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({exam_id:examId,student_id:user.id,student_name:name,student_email:user.email||'',answers,score,total_questions:questions.length,correct_count:correct})});
-      return h.json(res,201,{submitted:true,result:rows?.[0]||null});
+      const released=exam.results_released || exam.result_mode==='immediate' || (exam.result_mode==='scheduled' && exam.results_release_at && new Date(exam.results_release_at)<=new Date());
+      return h.json(res,201,{submitted:true,result:released?(rows?.[0]||null):null});
     }
     return h.json(res,405,{error:'Method not allowed'});
   } catch(e) { return h.json(res,500,{error:e.message||'حدث خطأ في الخادم.'}); }
