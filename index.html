@@ -1850,6 +1850,26 @@ if(node.type === 'student-inquiry-chat'){
   renderStudentInquiryChat(main, node.conversationId);
   return;
 }
+if(node.type === 'admin-dashboard'){
+  const title=document.createElement('div');
+  title.className='page-title';
+  title.textContent='تحكم المشرفين';
+  main.appendChild(title);
+  const actionBar=document.createElement('div');
+  actionBar.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0;';
+  const makeAction=(icon,label,handler)=>{
+    const action=document.createElement('button');
+    action.type='button';
+    action.innerHTML='<span style="display:block;font-size:30px;line-height:1.3;margin-bottom:7px;">'+icon+'</span><span>'+label+'</span>';
+    action.style.cssText='min-height:112px;padding:16px 10px;border:1px solid #d8c28d;border-radius:16px;background:linear-gradient(145deg,#fff,#f7f2e6);color:#172943;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 5px 16px rgba(23,41,67,.08);';
+    action.onclick=handler;
+    actionBar.appendChild(action);
+  };
+  makeAction('💬','استفسارات الطلاب',()=>{stack.push({type:'admin-inquiries',label:'استفسارات الطلاب',adminPassword:node.adminPassword});render();});
+  makeAction('👨‍🎓','الطلاب المسجلون',()=>{stack.push({type:'admin-students',label:'الطلاب المسجلون',users:node.users||[]});render();});
+  main.appendChild(actionBar);
+  return;
+}
 if(node.type === 'admin-inquiries'){
   renderAdminInquiries(main, node.adminPassword);
   return;
@@ -1946,26 +1966,8 @@ if(node.type === 'admin-data-entry'){
         return;
       }
 
-      message.textContent = 'تم تسجيل الدخول بنجاح. اختر القسم المطلوب:';
-      const actionBar = document.createElement('div');
-      actionBar.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0;';
-      const makeAdminAction = (icon, label) => {
-        const action = document.createElement('button');
-        action.type = 'button';
-        action.innerHTML = '<span style="display:block;font-size:30px;line-height:1.3;margin-bottom:7px;">' + icon + '</span><span>' + label + '</span>';
-        action.style.cssText = 'min-height:112px;padding:16px 10px;border:1px solid #d8c28d;border-radius:16px;background:linear-gradient(145deg,#fff,#f7f2e6);color:#172943;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 5px 16px rgba(23,41,67,.08);';
-        actionBar.appendChild(action);
-        return action;
-      };
-      const inboxButton = makeAdminAction('💬','استفسارات الطلاب');
-      inboxButton.onclick = () => { stack.push({type:'admin-inquiries',label:'استفسارات الطلاب',adminPassword:password.value}); render(); };
-      const studentsButton = makeAdminAction('👨‍🎓','الطلاب المسجلون');
-
-      studentsButton.onclick = () => {
-        stack.push({type:'admin-students',label:'الطلاب المسجلون',users:data.users||[]});
-        render();
-      };
-      results.appendChild(actionBar);
+      stack.push({type:'admin-dashboard',label:'تحكم المشرفين',adminPassword:password.value,users:data.users||[]});
+      render();
 
     } catch(error) {
       message.textContent = 'حدث خطأ في الاتصال بالخادم.';
