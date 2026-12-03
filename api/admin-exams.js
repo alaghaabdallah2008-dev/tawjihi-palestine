@@ -32,13 +32,17 @@ module.exports = async (req,res) => {
       const id=encodeURIComponent(String(body.id||''));
       const patch=action==='publish'?{is_published:!!body.value,updated_at:new Date().toISOString()}:{result_mode:body.mode||'manual',results_release_at:body.release_at||null,results_released:!!body.released,updated_at:new Date().toISOString()};
       if (action==='release' && !['immediate','scheduled','manual'].includes(patch.result_mode)) return h.json(res,400,{error:'طريقة نشر النتائج غير صحيحة.'});
+      if (action==='release' && patch.result_mode==='scheduled' && (!patch.results_release_at || !Number.isFinite(Date.parse(patch.results_release_at)))) return h.json(res,400,{error:'أدخل تاريخ ووقتًا صحيحين لصدور النتائج.'});
       await h.db('exams?id=eq.'+id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(patch)});
       return h.json(res,200,{ok:true});
     }
     if (action==='results') {
       const id=encodeURIComponent(String(body.id||''));
       const rows=await h.db('exam_results?exam_id=eq.'+id+'&select=id,student_id,student_name,student_email,score,total_questions,correct_count,submitted_at&order=submitted_at.desc');
-      return h.json(res,200,{results:rows||[]});
+      const sessions=await h.db('exam_sessions?exam_id=eq.'+id+'&select=student_id,started_at');
+      const startByStudent=Object.fromEntries((sessions||[]).map(x=>[x.student_id,x.started_at]));
+      const results=(rows||[]).map(r=>{const startedAt=startByStudent[r.student_id]||null;const durationSeconds=startedAt?Math.max(0,Math.floor((new Date(r.submitted_at).getTime()-new Date(startedAt).getTime())/1000)):null;return {...r,started_at:startedAt,duration_seconds:durationSeconds};});
+      return h.json(res,200,{results});
     }
     return h.json(res,400,{error:'إجراء غير معروف.'});
   } catch(e) { return h.json(res,500,{error:e.message||'حدث خطأ في الخادم.'}); }
