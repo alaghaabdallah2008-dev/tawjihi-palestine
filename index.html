@@ -1965,47 +1965,113 @@ async function renderStudentExams(main){
       card.append(h,meta);
       if(submitted.has(ex.id)){
         const r=data.results?.[ex.id];
-        card.appendChild(inquiryEl('div',r?('تم اعتماد نتيجتك: '+Number(r.score).toFixed(2)+'% ('+r.correct_count+' من '+r.total_questions+')'):'تم تسليم الاختبار. ستظهر العلامة عند نشر النتائج من المشرف.')); 
+        card.appendChild(inquiryEl('div',r?('تم اعتماد نتيجتك: '+Number(r.score).toFixed(2)+'% ('+r.correct_count+' من '+r.total_questions+')'):'تم تسليم الاختبار. ستظهر العلامة عند نشر النتائج من المشرف.'));
       }else{
         const start=inquiryButton('ابدأ الاختبار',()=>startExam(ex,card));card.appendChild(start);
       }
       list.appendChild(card);
     });
   }catch(e){inquiryStatus(status,e.message,true);}
+
   async function startExam(ex,card){
     let session;
-    try{session=await examStudentCall('POST',{action:'start',exam_id:ex.id});}catch(e){inquiryStatus(status,e.message,true);return;}
+    try{session=await examStudentCall('POST',{action:'start',exam_id:ex.id});}
+    catch(e){inquiryStatus(status,e.message,true);return;}
+    const startedAt=Date.parse(session?.started_at||'');
+    if(!Number.isFinite(startedAt)){
+      inquiryStatus(status,'تعذر تحديد وقت بدء الاختبار من الخادم. حدّث الصفحة وحاول مرة أخرى.',true);
+      return;
+    }
+
     card.replaceChildren();
-    card.appendChild(inquiryEl('h3',ex.title));
-    card.appendChild(inquiryEl('p','المدة المحددة: '+ex.duration_minutes+' دقيقة. يسمح بتقديم محاولة واحدة فقط. احرص على تسليم إجاباتك قبل انتهاء الوقت.'));
+    const examHeading=inquiryEl('h3',ex.title);
+    examHeading.style.cssText='color:#e8c977;font-size:20px;margin-bottom:8px;';
+    card.appendChild(examHeading);
+    card.appendChild(inquiryEl('p','المدة المحددة: '+ex.duration_minutes+' دقيقة. يسمح بتقديم محاولة واحدة فقط. عند انتهاء الوقت سيتم تسليم إجاباتك تلقائيًا.'));
+
+    const durationMs=Math.max(1,Number(ex.duration_minutes)||30)*60000;
+    const deadline=startedAt+durationMs;
+    const timer=inquiryEl('div');
+    timer.setAttribute('role','timer');
+    timer.setAttribute('aria-live','off');
+    timer.style.cssText='position:sticky;top:64px;z-index:15;display:flex;align-items:center;justify-content:center;gap:10px;padding:14px 16px;margin:14px 0 18px;border:2px solid #c9a24b;border-radius:13px;background:#101a2e;box-shadow:0 8px 22px rgba(0,0,0,.35);color:#e8c977;font-size:23px;font-weight:900;direction:rtl;';
+    const timerLabel=inquiryEl('span','الوقت المتبقي');
+    const timerValue=inquiryEl('span','--:--');
+    timer.append(timerLabel,timerValue);
+    card.appendChild(timer);
+
     const form=inquiryEl('div');
     ex.questions.forEach((q,i)=>{
       const section=inquiryEl('div');section.style.cssText='padding:14px 0;border-bottom:1px solid rgba(201,162,75,.25);';
-      const question=inquiryEl('strong',(i+1)+'. '+q.text);question.style.cssText='display:block;margin-bottom:10px;color:#e8c977;';section.appendChild(question);
-      q.options.forEach((option,j)=>{
-        const label=inquiryEl('label');label.style.cssText='display:flex;align-items:center;gap:9px;padding:7px 0;cursor:pointer;';
+      const question=inquiryEl('strong',(i+1)+'. '+q.text);question.style.cssText='display:block;margin-bottom:10px;color:#e8c977;';
+      section.appendChild(question);
+      (q.options||[]).forEach((option,j)=>{
+        const label=inquiryEl('label');label.style.cssText='display:flex;align-items:center;gap:9px;padding:9px 0;cursor:pointer;';
         const radio=document.createElement('input');radio.type='radio';radio.name='exam-q-'+i;radio.value=j;
+        radio.style.cssText='width:18px;height:18px;accent-color:#c9a24b;flex:0 0 auto;';
         label.append(radio,document.createTextNode(option));section.appendChild(label);
       });
       form.appendChild(section);
     });
-    const timer=inquiryEl('div','الوقت المتبقي: '+ex.duration_minutes+' دقيقة');timer.style.cssText='color:#e8c977;font-weight:800;margin:12px 0;';
-    const submit=inquiryButton('تسليم الاختبار',send);
-    card.append(form,timer,submit);
-    const deadline=new Date(session.started_at).getTime()+Math.max(1,Number(ex.duration_minutes)||30)*60000;
-    let remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));
-    const showTime=()=>{timer.textContent='الوقت المتبقي: '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');};showTime();
-    const interval=setInterval(()=>{remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));showTime();if(remaining<=0){clearInterval(interval);send();}},500);
-    let sending=false;
-    async function send(){
-      if(sending)return;sending=true;submit.disabled=true;clearInterval(interval);
-      const answers={};ex.questions.forEach((q,i)=>{const chosen=form.querySelector('input[name="exam-q-'+i+'"]:checked');if(chosen)answers[i]=Number(chosen.value);});
+    card.appendChild(form);
+    const submit=inquiryButton('تسليم الاختبار',()=>send(false));
+    submit.style.cssText+='display:block;width:100%;margin-top:18px;';
+    card.appendChild(submit);
+
+    let sending=false, finished=false, interval=null, retryTimeout=null;
+    function readAnswers(){
+      const answers={};
+      ex.questions.forEach((q,i)=>{
+        const chosen=form.querySelector('input[name="exam-q-'+i+'"]:checked');
+        if(chosen)answers[i]=Number(chosen.value);
+      });
+      return answers;
+    }
+    function updateTimer(){
+      if(finished)return;
+      const seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+      const mins=Math.floor(seconds/60),secs=seconds%60;
+      timerValue.textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0');
+      if(seconds<=60){
+        timer.style.borderColor='#ef4444';
+        timer.style.color='#fecaca';
+        timerValue.style.color='#fecaca';
+      }
+      if(seconds<=0){
+        timerLabel.textContent='انتهى الوقت — جارٍ تسليم الاختبار';
+        timerValue.textContent='00:00';
+        send(true);
+      }
+    }
+    async function send(automatic){
+      if(sending||finished)return;
+      sending=true;
+      if(interval){clearInterval(interval);interval=null;}
+      if(retryTimeout){clearTimeout(retryTimeout);retryTimeout=null;}
+      submit.disabled=true;
+      submit.textContent=automatic?'جارٍ التسليم تلقائيًا...':'جارٍ تسليم الاختبار...';
+      timerLabel.textContent=automatic?'انتهى الوقت — جارٍ تسليم الاختبار':'يتم حفظ إجاباتك';
+      const answers=readAnswers();
       try{
         const result=await examStudentCall('POST',{exam_id:ex.id,answers});
+        finished=true;
+        if(interval)clearInterval(interval);
+        if(retryTimeout)clearTimeout(retryTimeout);
         card.replaceChildren(inquiryEl('h3','تم تسليم الاختبار بنجاح'));
         card.appendChild(inquiryEl('p',result.result?('علامتك: '+Number(result.result.score).toFixed(2)+'%'):'تم حفظ إجاباتك. ستظهر علامتك عندما يحين موعد نشر النتائج.'));
-      }catch(e){inquiryStatus(status,e.message,true);submit.disabled=false;sending=false;}
+      }catch(e){
+        sending=false;
+        submit.disabled=false;
+        submit.textContent='إعادة محاولة التسليم';
+        timerLabel.textContent='تعذر الاتصال — ستتم إعادة محاولة التسليم تلقائيًا';
+        inquiryStatus(status,e.message,true);
+        retryTimeout=setTimeout(()=>send(true),3000);
+      }
     }
+    updateTimer();
+    interval=setInterval(updateTimer,250);
+    document.addEventListener('visibilitychange',updateTimer);
+    window.addEventListener('focus',updateTimer,{once:false});
   }
 }
 
