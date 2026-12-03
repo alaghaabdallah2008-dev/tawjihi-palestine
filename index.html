@@ -1910,7 +1910,14 @@ function renderAdminExams(main,password){
     const mode=document.createElement('select');mode.style.cssText='width:100%;padding:11px;margin:6px 0 10px;border-radius:9px;background:#0b1728;color:#fff;font-family:inherit;border:1px solid #c9a24b;';
     [['immediate','مباشرة بعد تسليم الاختبار'],['scheduled','في موعد يحدده المشرف'],['manual','عندما يقرر المشرف نشرها']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;mode.appendChild(o);});
     mode.value=ex?.result_mode||'manual';form.appendChild(mode);
-    const release=examInput('موعد نشر النتائج',ex?.results_release_at?new Date(ex.results_release_at).toISOString().slice(0,16):'','datetime-local');form.appendChild(release);
+    const releaseLabel=examLabel('موعد صدور النتائج');
+    const release=examInput('اختر التاريخ والوقت',ex?.results_release_at?(()=>{const d=new Date(ex.results_release_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
+    release.style.direction='ltr';release.style.textAlign='left';release.style.colorScheme='dark';release.step='60';
+    releaseLabel.htmlFor='exam-results-release-at';release.id='exam-results-release-at';
+    form.append(releaseLabel,release);
+    const releaseHint=inquiryEl('div','عند اختيار «في موعد يحدده المشرف»، حدّد التاريخ والساعة ثم احفظ الاختبار.');releaseHint.style.cssText='font-size:12px;color:#bdc6d4;margin:-4px 0 10px;';form.appendChild(releaseHint);
+    const syncReleaseField=()=>{const scheduled=mode.value==='scheduled';release.required=scheduled;release.disabled=!scheduled;release.style.opacity=scheduled?'1':'.55';releaseHint.textContent=scheduled?'حدد التاريخ والساعة المحليين اللذين ستظهر عندهما النتائج.':'يُفعّل حقل الموعد عند اختيار النشر في موعد يحدده المشرف.';};
+    mode.addEventListener('change',syncReleaseField);syncReleaseField();
     const releasedWrap=inquiryEl('label');releasedWrap.style.cssText='display:flex;align-items:center;gap:8px;margin:8px 0;color:#e8c977;';
     const released=document.createElement('input');released.type='checkbox';released.checked=!!ex?.results_released;releasedWrap.append(released,document.createTextNode('نشر النتائج الآن لجميع الطلاب الذين قدموا الاختبار'));form.appendChild(releasedWrap);
     const save=inquiryButton('حفظ الاختبار',async()=>{
@@ -1918,7 +1925,10 @@ function renderAdminExams(main,password){
         save.disabled=true;
         const payload={id:ex?.id,title:titleInput.value,branch:branchInput.value,subject:subjectInput.value,duration_minutes:Number(durationInput.value),questions};
         const saved=await examAdminCall(password,'save',payload);
-        await examAdminCall(password,'release',{id:ex?.id||saved.exam?.id,mode:mode.value,release_at:release.value?new Date(release.value).toISOString():null,released:released.checked});
+        if(mode.value==='scheduled'&&!release.value)throw new Error('حدد موعد صدور النتائج أولاً.');
+        const releaseDate=release.value?new Date(release.value):null;
+        if(releaseDate&&!Number.isFinite(releaseDate.getTime()))throw new Error('موعد صدور النتائج غير صالح.');
+        await examAdminCall(password,'release',{id:ex?.id||saved.exam?.id,mode:mode.value,release_at:releaseDate?releaseDate.toISOString():null,released:released.checked});
         form.remove();inquiryStatus(status,'تم حفظ الاختبار وإعدادات النتائج.');await load();
       }catch(e){inquiryStatus(status,e.message,true);}
       finally{save.disabled=false;}
@@ -1942,9 +1952,9 @@ function renderAdminExamResults(main,node){
       const rows=data.results||[];
       if(!rows.length){holder.appendChild(inquiryEl('div','لم يقدّم أي طالب هذا الاختبار حتى الآن.','placeholder'));return;}
       const table=document.createElement('table');table.style.cssText='width:100%;min-width:650px;border-collapse:collapse;background:#fff;color:#172943;text-align:center;font-size:13px;';
-      const thead=document.createElement('thead');thead.innerHTML='<tr style="background:#172943;color:#e8c977"><th style="padding:12px">اسم الطالب</th><th style="padding:12px">البريد الإلكتروني</th><th style="padding:12px">العلامة</th><th style="padding:12px">الإجابات الصحيحة</th><th style="padding:12px">وقت التسليم</th></tr>';
+      const thead=document.createElement('thead');thead.innerHTML='<tr style="background:#172943;color:#e8c977"><th style="padding:12px">اسم الطالب</th><th style="padding:12px">البريد الإلكتروني</th><th style="padding:12px">العلامة</th><th style="padding:12px">الإجابات الصحيحة</th><th style="padding:12px">وقت البدء</th><th style="padding:12px">وقت التسليم</th><th style="padding:12px">الفترة المستغرقة</th></tr>';
       const tbody=document.createElement('tbody');
-      rows.forEach(r=>{const tr=document.createElement('tr');tr.style.borderBottom='1px solid #ddd';[r.student_name,r.student_email,(Number(r.score).toFixed(2)+'%'),(r.correct_count+' / '+r.total_questions),new Date(r.submitted_at).toLocaleString('ar')].forEach(v=>{const td=document.createElement('td');td.textContent=v;td.style.padding='11px';tr.appendChild(td);});tbody.appendChild(tr);});
+      rows.forEach(r=>{const tr=document.createElement('tr');tr.style.borderBottom='1px solid #ddd';const elapsed=Math.max(0,Math.floor(Number(r.duration_seconds)||0));const elapsedText=elapsed?Math.floor(elapsed/60)+' دقيقة '+(elapsed%60)+' ثانية':'غير متوفر';[r.student_name,r.student_email,(Number(r.score).toFixed(2)+'%'),(r.correct_count+' / '+r.total_questions),r.started_at?new Date(r.started_at).toLocaleString('ar'):'غير متوفر',r.submitted_at?new Date(r.submitted_at).toLocaleString('ar'):'غير متوفر',elapsedText].forEach(v=>{const td=document.createElement('td');td.textContent=v;td.style.padding='11px';tr.appendChild(td);});tbody.appendChild(tr);});
       table.append(thead,tbody);holder.appendChild(table);
     }catch(e){holder.textContent=e.message;}
   }
@@ -1964,8 +1974,9 @@ async function renderStudentExams(main){
       const meta=inquiryEl('div',[ex.branch,ex.subject,ex.duration_minutes+' دقيقة'].filter(Boolean).join(' • '));meta.style.cssText='color:#bdc6d4;font-size:13px;margin-bottom:12px;';
       card.append(h,meta);
       if(submitted.has(ex.id)){
-        const r=data.results?.[ex.id];
+        const r=data.results?.[ex.id], attempt=data.attempts?.[ex.id];
         card.appendChild(inquiryEl('div',r?('تم اعتماد نتيجتك: '+Number(r.score).toFixed(2)+'% ('+r.correct_count+' من '+r.total_questions+')'):'تم تسليم الاختبار. ستظهر العلامة عند نشر النتائج من المشرف.'));
+        if(attempt){const secs=Math.max(0,Math.floor(Number(attempt.duration_seconds)||0));card.appendChild(inquiryEl('div','الفترة التي استغرقتها: '+Math.floor(secs/60)+' دقيقة و'+(secs%60)+' ثانية'));if(attempt.started_at)card.appendChild(inquiryEl('div','وقت بدء الاختبار: '+new Date(attempt.started_at).toLocaleString('ar')));if(attempt.submitted_at)card.appendChild(inquiryEl('div','وقت التسليم: '+new Date(attempt.submitted_at).toLocaleString('ar')));}
       }else{
         const start=inquiryButton('ابدأ الاختبار',()=>startExam(ex,card));card.appendChild(start);
       }
@@ -2059,6 +2070,10 @@ async function renderStudentExams(main){
         if(retryTimeout)clearTimeout(retryTimeout);
         card.replaceChildren(inquiryEl('h3','تم تسليم الاختبار بنجاح'));
         card.appendChild(inquiryEl('p',result.result?('علامتك: '+Number(result.result.score).toFixed(2)+'%'):'تم حفظ إجاباتك. ستظهر علامتك عندما يحين موعد نشر النتائج.'));
+        const attempt=result.attempt||{},elapsed=Math.max(0,Math.floor(Number(attempt.duration_seconds)||0));
+        card.appendChild(inquiryEl('p','الفترة التي استغرقتها: '+Math.floor(elapsed/60)+' دقيقة و'+(elapsed%60)+' ثانية'));
+        if(attempt.started_at)card.appendChild(inquiryEl('p','وقت بدء الاختبار: '+new Date(attempt.started_at).toLocaleString('ar')));
+        if(attempt.submitted_at)card.appendChild(inquiryEl('p','وقت التسليم: '+new Date(attempt.submitted_at).toLocaleString('ar')));
       }catch(e){
         sending=false;
         submit.disabled=false;
