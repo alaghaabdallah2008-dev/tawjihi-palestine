@@ -28,7 +28,7 @@ module.exports = async (req,res) => {
       const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
       if (!sessions?.length) return h.json(res,400,{error:'ابدأ الاختبار أولاً.'});
       const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
-      const timeExpired=Date.now()>deadline+15000;
+      const timeExpired=Date.now()>=deadline;
       const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id');
       if (existing?.length) return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار.'});
       const questions=Array.isArray(exam.questions)?exam.questions:[];
