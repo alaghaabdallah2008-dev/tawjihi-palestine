@@ -323,7 +323,9 @@ async function adminAllowed(password) {
   if (!value) return false;
   const master = String(process.env.ADMIN_PASSWORD || '').trim();
   const owner = String(process.env.OWNER_ADMIN_PASSWORD || '').trim();
-  if ((master && value === master) || (owner && value === owner)) return true;
+  if (owner && value === owner) return true;
+  // Keep the legacy master password only until the owner configures a separate owner password.
+  if (!owner && master && value === master) return true;
   try {
     const rows = await db('admin_passwords?select=password_hash&is_active=eq.true');
     return (rows || []).some(row => passwordMatches(value, row.password_hash));
