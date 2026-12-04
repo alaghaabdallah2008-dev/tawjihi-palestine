@@ -2135,6 +2135,7 @@ if(node.type === 'admin-dashboard'){
   makeAction('💬','استفسارات الطلاب',()=>{stack.push({type:'admin-inquiries',label:'استفسارات الطلاب',adminPassword:node.adminPassword});render();});
   makeAction('👨‍🎓','الطلاب المسجلون',()=>{stack.push({type:'admin-students',label:'الطلاب المسجلون',users:node.users||[]});render();});
   makeAction('📝','إدارة الاختبارات',()=>{stack.push({type:'admin-exams',label:'إدارة الاختبارات',adminPassword:node.adminPassword});render();});
+  makeAction('🔐','إدارة كلمات مرور المشرفين',()=>{stack.push({type:'admin-passwords-entry',label:'إدارة كلمات مرور المشرفين'});render();});
   main.appendChild(actionBar);
   return;
 }
@@ -2238,6 +2239,155 @@ if(node.type === 'admin-data-entry'){
 
   return;
 }
+  if(node.type === 'admin-passwords-entry'){
+    const title=document.createElement('div');
+    title.className='page-title';
+    title.textContent='إدارة كلمات مرور المشرفين';
+    main.appendChild(title);
+    const box=document.createElement('div');
+    box.className='about-text';
+    box.style.cssText='max-width:520px;margin:20px auto;';
+    const note=document.createElement('p');
+    note.textContent='هذه الصفحة مخصصة للمالك فقط. أدخل كلمة مرور المالك الرئيسية للمتابعة.';
+    const input=document.createElement('input');
+    input.type='password';
+    input.autocomplete='current-password';
+    input.placeholder='كلمة مرور المالك';
+    input.style.cssText='width:100%;box-sizing:border-box;padding:14px;border:1px solid #c9a24b;border-radius:10px;margin:10px 0;font-family:inherit;';
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent='دخول إدارة المشرفين';
+    button.style.cssText='width:100%;padding:13px;border:0;border-radius:10px;background:#172943;color:#e8c977;font-weight:bold;font-family:inherit;cursor:pointer;';
+    const message=document.createElement('div');
+    message.style.marginTop='12px';
+    box.append(note,input,button,message);
+    main.appendChild(box);
+    button.onclick=async()=>{
+      const ownerPassword=input.value;
+      if(!ownerPassword){message.textContent='أدخل كلمة مرور المالك.';return;}
+      button.disabled=true;button.textContent='جارٍ التحقق...';message.textContent='';
+      try{
+        const response=await fetch('/api/admin-passwords',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',ownerPassword})});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||'تعذر التحقق من كلمة المرور.');
+        stack[stack.length-1]={type:'admin-passwords',label:'إدارة كلمات مرور المشرفين',ownerPassword,admins:data.admins||[]};
+        render();
+      }catch(error){message.textContent=error.message||'حدث خطأ في الاتصال.';}
+      finally{button.disabled=false;button.textContent='دخول إدارة المشرفين';}
+    };
+    input.addEventListener('keydown',event=>{if(event.key==='Enter')button.click();});
+    return;
+  }
+  if(node.type === 'admin-passwords'){
+    const title=document.createElement('div');
+    title.className='page-title';
+    title.textContent='إدارة كلمات مرور المشرفين';
+    main.appendChild(title);
+    const intro=document.createElement('p');
+    intro.className='placeholder';
+    intro.textContent='أضف كلمة مرور مستقلة لكل مشرف. لا توجد أسماء أو حسابات؛ كل مشرف يدخل بكلمة مروره فقط.';
+    main.appendChild(intro);
+    const panel=document.createElement('div');
+    panel.className='about-text';
+    panel.style.cssText='max-width:680px;margin:18px auto;padding:18px;';
+    const addTitle=document.createElement('strong');
+    addTitle.textContent='إضافة مشرف';
+    const newPassword=document.createElement('input');
+    newPassword.type='password';
+    newPassword.autocomplete='new-password';
+    newPassword.placeholder='كلمة مرور جديدة (10 أحرف على الأقل)';
+    newPassword.style.cssText='display:block;width:100%;box-sizing:border-box;padding:13px;border:1px solid #c9a24b;border-radius:10px;margin:12px 0;font-family:inherit;';
+    const addButton=document.createElement('button');
+    addButton.type='button';
+    addButton.textContent='＋ إضافة كلمة المرور';
+    addButton.style.cssText='padding:11px 18px;border:0;border-radius:10px;background:#172943;color:#e8c977;font-weight:bold;font-family:inherit;cursor:pointer;';
+    const status=document.createElement('div');
+    status.style.cssText='margin-top:12px;font-weight:700;';
+    panel.append(addTitle,newPassword,addButton,status);
+    main.appendChild(panel);
+    const listTitle=document.createElement('div');
+    listTitle.className='page-title';
+    listTitle.style.fontSize='20px';
+    listTitle.textContent='كلمات مرور المشرفين';
+    main.appendChild(listTitle);
+    const list=document.createElement('div');
+    list.style.cssText='max-width:680px;margin:0 auto;';
+    main.appendChild(list);
+    const callApi=async(payload)=>{
+      const response=await fetch('/api/admin-passwords',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,ownerPassword:node.ownerPassword})});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'تعذر تنفيذ العملية.');
+      return data;
+    };
+    const refresh=async()=>{
+      const data=await callApi({action:'list'});
+      node.admins=data.admins||[];
+      render();
+    };
+    const showStatus=(message,isError=false)=>{
+      status.textContent=message;
+      status.style.color=isError?'#b42318':'#18794e';
+    };
+    addButton.onclick=async()=>{
+      const value=newPassword.value.trim();
+      if(value.length<10){showStatus('كلمة المرور يجب أن تكون 10 أحرف على الأقل.',true);return;}
+      addButton.disabled=true;addButton.textContent='جارٍ الإضافة...';
+      try{await callApi({action:'add',newPassword:value});newPassword.value='';await refresh();}
+      catch(error){showStatus(error.message||'تعذر إضافة كلمة المرور.',true);}
+      finally{addButton.disabled=false;addButton.textContent='＋ إضافة كلمة المرور';}
+    };
+    if(!node.admins.length){
+      const empty=document.createElement('div');
+      empty.className='placeholder';
+      empty.textContent='لا توجد كلمات مرور إضافية للمشرفين حتى الآن.';
+      list.appendChild(empty);
+    }else{
+      node.admins.forEach((admin,index)=>{
+        const row=document.createElement('div');
+        row.style.cssText='display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:14px;border:1px solid rgba(201,162,75,.45);border-radius:12px;background:#fff;color:#172943;';
+        const info=document.createElement('div');
+        info.style.cssText='flex:1;min-width:150px;';
+        const name=document.createElement('strong');
+        name.textContent='مشرف رقم '+(index+1);
+        const date=document.createElement('div');
+        date.style.cssText='font-size:12px;color:#667085;margin-top:5px;';
+        date.textContent='تاريخ الإضافة: '+(admin.created_at?new Date(admin.created_at).toLocaleString('ar'):'غير متوفر');
+        info.append(name,date);
+        const change=document.createElement('button');
+        change.type='button';change.textContent='تغيير كلمة المرور';
+        change.style.cssText='padding:9px 12px;border:1px solid #c9a24b;border-radius:8px;background:#fff;color:#172943;font-family:inherit;font-weight:700;cursor:pointer;';
+        const remove=document.createElement('button');
+        remove.type='button';remove.textContent='حذف';
+        remove.style.cssText='padding:9px 12px;border:0;border-radius:8px;background:#a52a2a;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;';
+        row.append(info,change,remove);
+        list.appendChild(row);
+        change.onclick=()=>{
+          const editor=document.createElement('div');
+          editor.style.cssText='display:flex;gap:8px;flex-wrap:wrap;width:100%;';
+          const field=document.createElement('input');
+          field.type='password';field.autocomplete='new-password';field.placeholder='كلمة المرور الجديدة (10 أحرف على الأقل)';
+          field.style.cssText='flex:1;min-width:190px;padding:10px;border:1px solid #c9a24b;border-radius:8px;font-family:inherit;';
+          const save=document.createElement('button');
+          save.type='button';save.textContent='حفظ';
+          save.style.cssText='padding:9px 16px;border:0;border-radius:8px;background:#172943;color:#e8c977;font-family:inherit;font-weight:700;cursor:pointer;';
+          editor.append(field,save);row.appendChild(editor);field.focus();
+          save.onclick=async()=>{
+            if(field.value.trim().length<10){showStatus('كلمة المرور يجب أن تكون 10 أحرف على الأقل.',true);return;}
+            save.disabled=true;
+            try{await callApi({action:'update',id:admin.id,newPassword:field.value.trim()});await refresh();}
+            catch(error){showStatus(error.message||'تعذر تغيير كلمة المرور.',true);save.disabled=false;}
+          };
+        };
+        remove.onclick=async()=>{
+          if(!confirm('هل تريد حذف كلمة مرور هذا المشرف؟ لن يتمكن من الدخول بها بعد الحذف.'))return;
+          remove.disabled=true;
+          try{await callApi({action:'delete',id:admin.id});await refresh();}
+          catch(error){showStatus(error.message||'تعذر حذف كلمة المرور.',true);remove.disabled=false;}
+        };
+      });
+    }
+    return;
+  }
   if(node.type === 'admin-students'){
     const title=document.createElement('div');
     title.className='page-title';
