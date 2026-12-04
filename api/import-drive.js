@@ -13,12 +13,8 @@ function filePath(id){
 async function driveRequest(url){
  const response=await fetch(url);
  if(!response.ok){
-  let detail='';
-  try{
-   const data=await response.json();
-   detail=data.error?.message||JSON.stringify(data.error||data);
-  }catch(_){detail=(await response.text()).slice(0,300);}
-  throw new Error('Google Drive API رفض الطلب (HTTP '+response.status+'): '+detail);
+  const message=await response.text();
+  throw new Error('Google Drive API رفض الطلب (HTTP '+response.status+'): '+message.slice(0,220));
  }
  return response;
 }
@@ -27,50 +23,41 @@ async function listDriveFiles(apiKey,rootFolderId){
  const pending=[rootFolderId];
  const visited=new Set();
  const seenFiles=new Set();
- // Read several folders in parallel to avoid waiting for every subfolder in sequence.
  while(pending.length){
-  const batch=[];
-  while(pending.length&&batch.length<5){
-   const id=pending.shift();
-   if(!visited.has(id)){visited.add(id);batch.push(id);}
-  }
-  const results=await Promise.all(batch.map(async folderId=>{
-   const folderFiles=[];
-   let pageToken='';
-   do{
-    const params=new URLSearchParams({
-     q:"'"+folderId.replace(/'/g,"\\'")+"' in parents and trashed=false",
-     pageSize:'1000',
-     fields:'nextPageToken,files(id,name,mimeType,size,modifiedTime,shortcutDetails(targetId,targetMimeType))',
-     key:apiKey,
-     supportsAllDrives:'true',
-     includeItemsFromAllDrives:'true'
-    });
-    if(pageToken)params.set('pageToken',pageToken);
-    const response=await driveRequest('https://www.googleapis.com/drive/v3/files?'+params.toString());
-    const data=await response.json();
-    folderFiles.push(...(data.files||[]));
-    pageToken=data.nextPageToken||'';
-   }while(pageToken);
-   return folderFiles;
-  }));
-  for(const files of results){
-   for(const file of files){
+  const folderId=pending.shift();
+  if(visited.has(folderId))continue;
+  visited.add(folderId);
+  let pageToken='';
+  do{
+   const params=new URLSearchParams({
+    q:"'"+folderId.replace(/'/g,"\\'")+"' in parents and trashed=false",
+    pageSize:'1000',
+    orderBy:'name',
+    fields:'nextPageToken,files(id,name,mimeType,size,modifiedTime,shortcutDetails(targetId,targetMimeType))',
+    key:apiKey,
+    supportsAllDrives:'true',
+    includeItemsFromAllDrives:'true'
+   });
+   if(pageToken)params.set('pageToken',pageToken);
+   const response=await driveRequest('https://www.googleapis.com/drive/v3/files?'+params.toString());
+   const data=await response.json();
+   for(const file of (data.files||[])){
     if(file.mimeType==='application/pdf'){
      if(!seenFiles.has(file.id)){all.push(file);seenFiles.add(file.id);}
     }else if(file.mimeType==='application/vnd.google-apps.folder'){
-     if(!visited.has(file.id))pending.push(file.id);
+     pending.push(file.id);
     }else if(file.mimeType==='application/vnd.google-apps.shortcut'){
      const targetId=file.shortcutDetails?.targetId;
      const targetMimeType=file.shortcutDetails?.targetMimeType;
      if(targetId&&targetMimeType==='application/pdf'&&!seenFiles.has(targetId)){
       all.push({...file,id:targetId,mimeType:targetMimeType});seenFiles.add(targetId);
-     }else if(targetId&&targetMimeType==='application/vnd.google-apps.folder'&&!visited.has(targetId)){
+     }else if(targetId&&targetMimeType==='application/vnd.google-apps.folder'){
       pending.push(targetId);
      }
     }
    }
-  }
+   pageToken=data.nextPageToken||'';
+  }while(pageToken);
  }
  return all;
 }
