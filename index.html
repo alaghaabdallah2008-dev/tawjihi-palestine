@@ -2944,16 +2944,46 @@ async function loadMenuFromSupabase() {
  if (message) message.textContent = 'تعذر تحميل تسجيل الدخول. حدّث الصفحة وحاول مجددًا.';
     return;
   }
-    // تحديث آخر ظهور للطالب
-  supabase.auth.getSession().then(({ data, error }) => {
-    if (error || !data?.session) return;
-
-    supabase
+    // تسجيل آخر زيارة للموقع حتى لو كانت جلسة الطالب قديمة وما زالت فعالة.
+  let lastActivityWrite = 0;
+  let activityUserId = null;
+  const updateStudentLastSeen = async (userId) => {
+    if (!userId || document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    if (now - lastActivityWrite < 30000) return;
+    lastActivityWrite = now;
+    activityUserId = userId;
+    const { error } = await supabase
       .from('student_activity')
       .upsert({
-        user_id: data.session.user.id,
-        last_seen: new Date().toISOString()
-      });
+        user_id: userId,
+        last_seen: new Date(now).toISOString()
+      }, { onConflict: 'user_id' });
+    if (error) {
+      console.error('تعذر تحديث آخر ظهور للطالب:', error.message);
+      lastActivityWrite = 0;
+    }
+  };
+
+  supabase.auth.getSession().then(({ data, error }) => {
+    if (!error && data?.session?.user?.id) {
+      updateStudentLastSeen(data.session.user.id);
+    }
+  });
+
+  // تحديث آخر ظهور عند رجوع الطالب إلى الموقع أو فتح تبويبه مجدداً.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && activityUserId) {
+      updateStudentLastSeen(activityUserId);
+    }
+  });
+  window.addEventListener('focus', () => {
+    if (activityUserId) updateStudentLastSeen(activityUserId);
+  });
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session?.user?.id && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+      updateStudentLastSeen(session.user.id);
+    }
   });
 const logoutBtn = document.createElement('button');
 logoutBtn.textContent = 'تسجيل الخروج';
