@@ -1,24 +1,20 @@
+const h = require('./_lib/inquiries');
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-const body = typeof req.body === 'string'
-  ? JSON.parse(req.body)
-  : req.body;
-
-const password = String(body?.password ?? '').trim();
-const savedPassword = String(process.env.ADMIN_PASSWORD ?? '').trim();
-
-if (!savedPassword || password !== savedPassword) {
-  return res.status(401).json({ error: 'كلمة المرور غير صحيحة' });
+const body = h.bodyOf(req);
+if (!(await h.adminAllowed(body.password))) {
+  return h.json(res,401,{error:'كلمة المرور غير صحيحة'});
 }
 
   const supabaseUrl = 'https://pxxdvjpfhhayecpouojz.supabase.co';
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!serviceKey) {
-    return res.status(500).json({ error: 'إعدادات الخادم ناقصة' });
+    return h.json(res,500,{error:'إعدادات الخادم ناقصة'});
   }
 
   try {
@@ -33,7 +29,7 @@ if (!savedPassword || password !== savedPassword) {
     );
 
     if (!response.ok) {
-      return res.status(500).json({ error: 'تعذر جلب بيانات الطلاب' });
+      return h.json(res,500,{error:'تعذر جلب بيانات الطلاب'});
     }
 
     const data = await response.json();
@@ -46,12 +42,9 @@ if (!savedPassword || password !== savedPassword) {
   created_at: user.created_at,
   last_sign_in_at: user.last_sign_in_at
 }));
-    return res.status(200).json({
-      count: users.length,
-      users
-    });
+    return h.json(res,200,{count:users.length,users});
 
   } catch (error) {
-    return res.status(500).json({ error: 'حدث خطأ في الخادم' });
+    return h.json(res,500,{error:'حدث خطأ في الخادم'});
   }
 };
