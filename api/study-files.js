@@ -60,31 +60,29 @@ module.exports=async(req,res)=>{
    await h.db('study_files?id=eq.'+encodeURIComponent(id),{method:'DELETE'});
    return h.json(res,200,{ok:true});
   }
-  // Fetch metadata and storage paths in one database request.
-  const rows=await h.db('study_files?select=id,title,category,file_name,mime_type,file_size,created_at,file_path&order=created_at.desc');
-  const files=[];
-  // Create signed download links in small parallel batches instead of serial requests.
-  for(let i=0;i<(rows||[]).length;i+=10){
-   const batch=await Promise.all((rows||[]).slice(i,i+10).map(async row=>{
-    try{
-     if(!row.file_path)return null;
-     const signed=await h.storage('object/sign/'+BUCKET+'/'+row.file_path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
-     const u=signed.signedURL||signed.signedUrl;
-     const signedUrl=u?.startsWith('http')?u:(u?h.SUPABASE_URL+'/storage/v1'+u:null);
-     // Supabase forces a download and supplies the original filename through the download query parameter.
-     const damagedName=/^_+(?:\\.[A-Za-z0-9]+)?$/.test(row.file_name||'');
-     const fallbackName=safeName(row.title||'ملف')+(fileExtension(row.mime_type)||'');
-     const originalName=damagedName?fallbackName:(row.file_name||fallbackName);
-     const finalUrl=signedUrl?(signedUrl+(signedUrl.includes('?')?'&':'?')+'download='+encodeURIComponent(originalName)):null;
-     const {file_path,...publicRow}=row;
-     return {...publicRow,file_name:originalName,url:finalUrl};
-    }catch(_){
-     const {file_path,...publicRow}=row;
-     return {...publicRow,url:null};
-    }
-   }));
-   files.push(...batch.filter(Boolean));
+  if(action==='download-url'){
+   const id=String(body.id||'').trim();
+   if(!id)return h.json(res,400,{error:'معرّف الملف غير صالح.'});
+   const rows=await h.db('study_files?id=eq.'+encodeURIComponent(id)+'&select=id,title,file_name,mime_type,file_path');
+   if(!rows?.length||!rows[0].file_path)return h.json(res,404,{error:'الملف غير موجود.'});
+   const row=rows[0];
+   const signed=await h.storage('object/sign/'+BUCKET+'/'+row.file_path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
+   const u=signed.signedURL||signed.signedUrl;
+   const signedUrl=u?.startsWith('http')?u:(u?h.SUPABASE_URL+'/storage/v1'+u:null);
+   if(!signedUrl)return h.json(res,502,{error:'تعذر إنشاء رابط تحميل الملف.'});
+   const damagedName=/^_+(?:\\.[A-Za-z0-9]+)?$/.test(row.file_name||'');
+   const fallbackName=safeName(row.title||'ملف')+(fileExtension(row.mime_type)||'');
+   const originalName=damagedName?fallbackName:(row.file_name||fallbackName);
+   const finalUrl=signedUrl+(signedUrl.includes('?')?'&':'?')+'download='+encodeURIComponent(originalName);
+   return h.json(res,200,{url:finalUrl});
   }
+  // Return file metadata immediately; signed download links are generated only when a student opens a file.
+  const rows=await h.db('study_files?select=id,title,category,file_name,mime_type,file_size,created_at&order=created_at.desc');
+  const files=(rows||[]).map(row=>{
+   const damagedName=/^_+(?:\\.[A-Za-z0-9]+)?$/.test(row.file_name||'');
+   const fallbackName=safeName(row.title||'ملف')+(fileExtension(row.mime_type)||'');
+   return {...row,file_name:damagedName?fallbackName:(row.file_name||fallbackName),url:null};
+  });
   return h.json(res,200,{files});
  }catch(e){return h.json(res,500,{error:e.message||'تعذر التعامل مع الملفات.'});}
 };
