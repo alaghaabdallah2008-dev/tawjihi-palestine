@@ -18,23 +18,35 @@ async function driveRequest(url){
  }
  return response;
 }
-async function listDriveFiles(apiKey,folderId){
+async function listDriveFiles(apiKey,rootFolderId){
  const all=[];
- let pageToken='';
- do{
-  const params=new URLSearchParams({
-   q:"'"+folderId.replace(/'/g,"\\'")+"' in parents and trashed=false and mimeType='application/pdf'",
-   pageSize:'1000',
-   orderBy:'name',
-   fields:'nextPageToken,files(id,name,mimeType,size,modifiedTime)',
-   key:apiKey
-  });
-  if(pageToken)params.set('pageToken',pageToken);
-  const response=await driveRequest('https://www.googleapis.com/drive/v3/files?'+params.toString());
-  const data=await response.json();
-  all.push(...(data.files||[]));
-  pageToken=data.nextPageToken||'';
- }while(pageToken);
+ const pending=[rootFolderId];
+ const visited=new Set();
+ while(pending.length){
+  const folderId=pending.shift();
+  if(visited.has(folderId))continue;
+  visited.add(folderId);
+  let pageToken='';
+  do{
+   const params=new URLSearchParams({
+    q:"'"+folderId.replace(/'/g,"\\'")+"' in parents and trashed=false",
+    pageSize:'1000',
+    orderBy:'name',
+    fields:'nextPageToken,files(id,name,mimeType,size,modifiedTime)',
+    key:apiKey,
+    supportsAllDrives:'true',
+    includeItemsFromAllDrives:'true'
+   });
+   if(pageToken)params.set('pageToken',pageToken);
+   const response=await driveRequest('https://www.googleapis.com/drive/v3/files?'+params.toString());
+   const data=await response.json();
+   for(const file of (data.files||[])){
+    if(file.mimeType==='application/pdf')all.push(file);
+    else if(file.mimeType==='application/vnd.google-apps.folder')pending.push(file.id);
+   }
+   pageToken=data.nextPageToken||'';
+  }while(pageToken);
+ }
  return all;
 }
 module.exports=async(req,res)=>{
