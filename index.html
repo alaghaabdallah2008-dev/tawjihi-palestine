@@ -2192,7 +2192,7 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
         const name=document.createElement('strong');name.textContent=f.title;name.style.color='#e8c977';
         const meta=document.createElement('div');meta.style.cssText='font-size:12px;color:#a7a695;margin-top:5px;';meta.textContent=f.file_name+' · '+(f.file_size/1024).toFixed(0)+' KB';
         info.append(name,meta);
-        const open=document.createElement('a');open.href=f.url||'#';open.rel='noopener';open.referrerPolicy='no-referrer';open.textContent='⬇ تحميل مباشر';open.style.cssText='padding:9px 13px;border-radius:8px;background:#c9a24b;color:#172943;text-decoration:none;font-weight:bold;';
+        const open=document.createElement('a');open.href=f.url||'#';open.target='_blank';open.rel='noopener noreferrer';open.referrerPolicy='no-referrer';open.textContent='📄 فتح الملف';open.style.cssText='padding:9px 13px;border-radius:8px;background:#c9a24b;color:#172943;text-decoration:none;font-weight:bold;';
         card.append(info,open);
         if(isAdmin){const del=document.createElement('button');del.type='button';del.textContent='حذف';del.style.cssText='padding:9px 13px;border:0;border-radius:8px;background:#a52a2a;color:white;font:inherit;cursor:pointer;';del.onclick=async()=>{if(!confirm('هل تريد حذف هذا الملف؟'))return;del.disabled=true;try{const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',adminPassword:node.adminPassword,id:f.id})});const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر الحذف');await loadFiles();}catch(e){alert(e.message);}finally{del.disabled=false;}};card.appendChild(del);}
         list.appendChild(card);
