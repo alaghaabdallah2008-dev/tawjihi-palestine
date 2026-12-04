@@ -2584,6 +2584,16 @@ if(node.type === 'admin-data-entry'){
       const name=document.createElement('strong');
       name.textContent=user.name||'طالب';
       student.append(avatar,name);
+      if (user.is_online) {
+        const online=document.createElement('div');
+        online.style.cssText='display:flex;align-items:center;justify-content:center;gap:5px;margin-top:5px;color:#16803c;font-size:12px;font-weight:700;';
+        const dot=document.createElement('span');
+        dot.style.cssText='display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.15);';
+        const status=document.createElement('span');
+        status.textContent='متصل الآن';
+        online.append(dot,status);
+        student.appendChild(online);
+      }
       const email=document.createElement('td');
       email.textContent=user.email||'غير متوفر';
       email.style.cssText='padding:10px;overflow-wrap:anywhere;';
@@ -2967,9 +2977,17 @@ async function loadMenuFromSupabase() {
 
   supabase.auth.getSession().then(({ data, error }) => {
     if (!error && data?.session?.user?.id) {
+      activityUserId = data.session.user.id;
       updateStudentLastSeen(data.session.user.id);
     }
   });
+
+  // نبضة دورية لإبقاء حالة الطالب "متصل الآن" أثناء استخدام الموقع.
+  setInterval(() => {
+    if (activityUserId && document.visibilityState === 'visible') {
+      updateStudentLastSeen(activityUserId);
+    }
+  }, 45000);
 
   // تحديث آخر ظهور عند رجوع الطالب إلى الموقع أو فتح تبويبه مجدداً.
   document.addEventListener('visibilitychange', () => {
