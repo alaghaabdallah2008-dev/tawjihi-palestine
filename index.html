@@ -2203,8 +2203,10 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
       const folderId=driveFolder.value.trim();
       if(!folderId){driveStatus.textContent='أدخل معرّف مجلد Google Drive.';return;}
       driveLoad.disabled=true;driveImport.disabled=true;driveStatus.textContent='جارٍ قراءة ملفات المجلد...';driveList.replaceChildren();
+      const scanController=new AbortController();
+      const scanTimeout=setTimeout(()=>scanController.abort(),75000);
       try{
-        const response=await fetch('/api/import-drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',adminPassword:node.adminPassword,folderId})});
+        const response=await fetch('/api/import-drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',adminPassword:node.adminPassword,folderId}),signal:scanController.signal});
         const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر قراءة المجلد.');
         driveFiles=data.files||[];driveList.replaceChildren();
         if(!driveFiles.length){driveStatus.textContent='لم يتم العثور على ملفات PDF مباشرة داخل هذا المجلد.';return;}
@@ -2222,8 +2224,14 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
         selectAll.addEventListener('change',()=>{checks.forEach(x=>{if(!x.disabled)x.checked=selectAll.checked;});driveImport.disabled=!checks.some(x=>x.checked);});
         driveImport.disabled=!checks.some(x=>x.checked);
         driveStatus.textContent='تم العثور على '+driveFiles.length+' ملف PDF. أزل التحديد عن أي ملف لا تريد استيراده.';
-      }catch(e){driveStatus.textContent=e.message||'حدث خطأ أثناء قراءة Google Drive.';}
-      finally{driveLoad.disabled=false;}
+      }catch(e){
+        driveStatus.textContent=e.name==='AbortError'
+          ?'انتهت مهلة قراءة المجلد بعد 75 ثانية. قد يكون المجلد كبيرًا أو أن Google Drive لم يستجب؛ جرّب مجلدًا فرعيًا أصغر أو أعد المحاولة.'
+          :(e.message||'حدث خطأ أثناء قراءة Google Drive.');
+      }finally{
+        clearTimeout(scanTimeout);
+        driveLoad.disabled=false;
+      }
     };
     driveImport.onclick=async()=>{
       const selected=Array.from(driveList.querySelectorAll('label input[type="checkbox"]')).slice(1).map((check,i)=>check.checked?driveFiles[i]:null).filter(Boolean);
