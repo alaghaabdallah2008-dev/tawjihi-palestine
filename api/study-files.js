@@ -23,7 +23,8 @@ module.exports=async(req,res)=>{
    const size=Number(body.size);
    if(!title||!allowed.includes(mime))return h.json(res,400,{error:'اسم الملف أو نوعه غير صالح.'});
    if(!Number.isSafeInteger(size)||size<1||size>MAX_FILE_SIZE)return h.json(res,400,{error:'حجم الملف يجب ألا يتجاوز 50 ميغابايت.'});
-   const path=crypto.randomUUID()+'/'+Date.now()+'-'+filename;
+   const ext=fileExtension(mime)||((filename.match(/\.[A-Za-z0-9]{1,8}$/)||[])[0]||'');
+   const path=crypto.randomUUID()+'/'+Date.now()+'-'+crypto.randomBytes(8).toString('hex')+ext;
    const signed=await h.storage('object/upload/sign/'+BUCKET+'/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
    const signedPath=signed.url||signed.signedURL||signed.signedUrl;
    const token=signed.token;
