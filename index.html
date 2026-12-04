@@ -2285,13 +2285,16 @@ if(node.type === 'admin-data-entry'){
     main.appendChild(title);
     const intro=document.createElement('p');
     intro.className='placeholder';
-    intro.textContent='أضف كلمة مرور مستقلة لكل مشرف. لا توجد أسماء أو حسابات؛ كل مشرف يدخل بكلمة مروره فقط.';
+    intro.textContent='أضف اسمًا تعريفيًا لكل مشرف لتعرف صاحب كلمة المرور بسهولة.';
     main.appendChild(intro);
     const panel=document.createElement('div');
     panel.className='about-text';
     panel.style.cssText='max-width:680px;margin:18px auto;padding:18px;';
     const addTitle=document.createElement('strong');
     addTitle.textContent='إضافة مشرف';
+    const newLabel=document.createElement('input');
+    newLabel.type='text';newLabel.maxLength=60;newLabel.placeholder='اسم المشرف أو وصفه (مثلاً: مشرف الرياضيات)';
+    newLabel.style.cssText='display:block;width:100%;box-sizing:border-box;padding:13px;border:1px solid #c9a24b;border-radius:10px;margin:12px 0;font-family:inherit;';
     const newPassword=document.createElement('input');
     newPassword.type='password';
     newPassword.autocomplete='new-password';
@@ -2303,7 +2306,7 @@ if(node.type === 'admin-data-entry'){
     addButton.style.cssText='padding:11px 18px;border:0;border-radius:10px;background:#172943;color:#e8c977;font-weight:bold;font-family:inherit;cursor:pointer;';
     const status=document.createElement('div');
     status.style.cssText='margin-top:12px;font-weight:700;';
-    panel.append(addTitle,newPassword,addButton,status);
+    panel.append(addTitle,newLabel,newPassword,addButton,status);
     main.appendChild(panel);
     const listTitle=document.createElement('div');
     listTitle.className='page-title';
@@ -2330,9 +2333,10 @@ if(node.type === 'admin-data-entry'){
     };
     addButton.onclick=async()=>{
       const value=newPassword.value.trim();
-      if(!value){showStatus('أدخل كلمة المرور أولاً.',true);return;} if(value.length>128){showStatus('الحد الأقصى 128 حرفًا.',true);return;}
+      const label=newLabel.value.trim();
+      if(!label){showStatus('اكتب اسمًا أو وصفًا للمشرف أولاً.',true);return;} if(!value){showStatus('أدخل كلمة المرور أولاً.',true);return;} if(value.length>128){showStatus('الحد الأقصى 128 حرفًا.',true);return;}
       addButton.disabled=true;addButton.textContent='جارٍ الإضافة...';
-      try{await callApi({action:'add',newPassword:value});newPassword.value='';await refresh();}
+      try{await callApi({action:'add',newPassword:value,label});newPassword.value='';newLabel.value='';await refresh();}
       catch(error){showStatus(error.message||'تعذر إضافة كلمة المرور.',true);}
       finally{addButton.disabled=false;addButton.textContent='＋ إضافة كلمة المرور';}
     };
@@ -2348,19 +2352,40 @@ if(node.type === 'admin-data-entry'){
         const info=document.createElement('div');
         info.style.cssText='flex:1;min-width:150px;';
         const name=document.createElement('strong');
-        name.textContent='مشرف رقم '+(index+1);
+        name.textContent=admin.label||('مشرف رقم '+(index+1));
         const date=document.createElement('div');
         date.style.cssText='font-size:12px;color:#667085;margin-top:5px;';
         date.textContent='تاريخ الإضافة: '+(admin.created_at?new Date(admin.created_at).toLocaleString('ar'):'غير متوفر');
         info.append(name,date);
+        const rename=document.createElement('button');
+        rename.type='button';rename.textContent='تعديل الاسم';
+        rename.style.cssText='padding:9px 12px;border:1px solid #c9a24b;border-radius:8px;background:#fff;color:#172943;font-family:inherit;font-weight:700;cursor:pointer;';
         const change=document.createElement('button');
         change.type='button';change.textContent='تغيير كلمة المرور';
         change.style.cssText='padding:9px 12px;border:1px solid #c9a24b;border-radius:8px;background:#fff;color:#172943;font-family:inherit;font-weight:700;cursor:pointer;';
         const remove=document.createElement('button');
         remove.type='button';remove.textContent='حذف';
         remove.style.cssText='padding:9px 12px;border:0;border-radius:8px;background:#a52a2a;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;';
-        row.append(info,change,remove);
+        row.append(info,rename,change,remove);
         list.appendChild(row);
+        rename.onclick=()=>{
+          const editor=document.createElement('div');
+          editor.style.cssText='display:flex;gap:8px;flex-wrap:wrap;width:100%;';
+          const field=document.createElement('input');
+          field.type='text';field.maxLength=60;field.value=admin.label||'';
+          field.placeholder='الاسم الجديد للمشرف';
+          field.style.cssText='flex:1;min-width:190px;padding:10px;border:1px solid #c9a24b;border-radius:8px;font-family:inherit;';
+          const save=document.createElement('button');
+          save.type='button';save.textContent='حفظ الاسم';
+          save.style.cssText='padding:9px 16px;border:0;border-radius:8px;background:#172943;color:#e8c977;font-family:inherit;font-weight:700;cursor:pointer;';
+          editor.append(field,save);row.appendChild(editor);field.focus();
+          save.onclick=async()=>{
+            if(!field.value.trim()){showStatus('أدخل اسمًا للمشرف.',true);return;}
+            save.disabled=true;
+            try{await callApi({action:'rename',id:admin.id,label:field.value.trim()});await refresh();}
+            catch(error){showStatus(error.message||'تعذر تعديل الاسم.',true);save.disabled=false;}
+          };
+        };
         change.onclick=()=>{
           const editor=document.createElement('div');
           editor.style.cssText='display:flex;gap:8px;flex-wrap:wrap;width:100%;';
