@@ -57,6 +57,12 @@ if (!(await h.adminAllowed(body.password))) {
   created_at: user.created_at,
   last_sign_in_at: lastSeenByUser.get(user.id) || user.last_sign_in_at
 }));
+    // Show the most recently active students first; students without a visit go last.
+    users.sort((a, b) => {
+      const timeA = a.last_sign_in_at ? new Date(a.last_sign_in_at).getTime() : 0;
+      const timeB = b.last_sign_in_at ? new Date(b.last_sign_in_at).getTime() : 0;
+      return timeB - timeA;
+    });
     return h.json(res,200,{count:users.length,users});
 
   } catch (error) {
