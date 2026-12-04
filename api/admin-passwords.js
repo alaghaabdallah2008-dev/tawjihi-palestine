@@ -1,0 +1,47 @@
+const h = require('./_lib/inquiries');
+
+module.exports = async (req,res) => {
+  if (req.method !== 'POST') return h.json(res,405,{error:'Method not allowed'});
+  try {
+    const body=h.bodyOf(req);
+    if (!h.ownerAllowed(body.ownerPassword)) return h.json(res,401,{error:'كلمة مرور المالك غير صحيحة.'});
+    const action=String(body.action||'list');
+
+    if (action==='list') {
+      const rows=await h.db('admin_passwords?select=id,created_at,updated_at,is_active&order=created_at.asc');
+      return h.json(res,200,{admins:rows||[]});
+    }
+
+    if (action==='add' || action==='update') {
+      const password=String(body.newPassword||'').trim();
+      if (password.length<10 || password.length>128) return h.json(res,400,{error:'يجب أن تتكون كلمة المرور من 10 أحرف على الأقل، وبحد أقصى 128.'});
+      const rows=await h.db('admin_passwords?select=id,password_hash');
+      if ((rows||[]).some(row=>h.passwordMatches(password,row.password_hash))) return h.json(res,409,{error:'هذه كلمة المرور مستخدمة لمشرف آخر. اختر كلمة مختلفة.'});
+      const hash=h.passwordHash(password);
+      if (action==='add') {
+        const created=await h.db('admin_passwords?select=id,created_at,updated_at,is_active',{
+          method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({password_hash:hash,is_active:true})
+        });
+        return h.json(res,200,{admin:created?.[0]||null});
+      }
+      const id=String(body.id||'');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return h.json(res,400,{error:'المشرف المحدد غير صالح.'});
+      const updated=await h.db('admin_passwords?id=eq.'+encodeURIComponent(id)+'&select=id,created_at,updated_at,is_active',{
+        method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({password_hash:hash,updated_at:new Date().toISOString(),is_active:true})
+      });
+      if (!updated?.length) return h.json(res,404,{error:'لم يتم العثور على المشرف.'});
+      return h.json(res,200,{admin:updated[0]});
+    }
+
+    if (action==='delete') {
+      const id=String(body.id||'');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return h.json(res,400,{error:'المشرف المحدد غير صالح.'});
+      await h.db('admin_passwords?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:{Prefer:'return=minimal'}});
+      return h.json(res,200,{ok:true});
+    }
+
+    return h.json(res,400,{error:'إجراء غير معروف.'});
+  } catch(e) {
+    return h.json(res,500,{error:e.message||'حدث خطأ في الخادم.'});
+  }
+};
