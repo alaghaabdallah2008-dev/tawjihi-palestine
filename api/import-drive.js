@@ -4,7 +4,7 @@ const MAX_FILE_SIZE=50*1024*1024;
 const FOLDER_ID='1SeZUi_kejP81vLJtsnFfg4dd4LOYt5N8';
 
 function safeName(value){
- return String(value||'file').replace(/[^\\p{L}\\p{N}._ -]/gu,'_').slice(0,120)||'file';
+ return String(value||'file').replace(/[\/\\:*?"<>|]/g,'_').replace(/[\r\n\0]/g,'').slice(0,120)||'file';
 }
 function filePath(id){
  if(!/^[A-Za-z0-9_-]{10,200}$/.test(String(id||'')))throw new Error('معرّف ملف Google Drive غير صالح.');
@@ -57,7 +57,6 @@ module.exports=async(req,res)=>{
    const existing=await h.db('study_files?select=id,title,file_name&file_path=eq.'+encodeURIComponent(path));
    if(existing?.length)return h.json(res,200,{ok:true,alreadyImported:true,file:existing[0]});
    const fileResponse=await driveRequest('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media&key='+encodeURIComponent(apiKey));
-   const contentType=(fileResponse.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
    const declaredSize=Number(fileResponse.headers.get('content-length')||body.size||0);
    if(declaredSize>MAX_FILE_SIZE)return h.json(res,413,{error:'الملف '+safeName(body.fileName)+' يتجاوز الحد الأقصى 50 ميغابايت.'});
    const buffer=Buffer.from(await fileResponse.arrayBuffer());
