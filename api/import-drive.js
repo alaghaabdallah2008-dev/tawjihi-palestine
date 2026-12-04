@@ -22,6 +22,7 @@ async function listDriveFiles(apiKey,rootFolderId){
  const all=[];
  const pending=[rootFolderId];
  const visited=new Set();
+ const seenFiles=new Set();
  while(pending.length){
   const folderId=pending.shift();
   if(visited.has(folderId))continue;
@@ -32,7 +33,8 @@ async function listDriveFiles(apiKey,rootFolderId){
     q:"'"+folderId.replace(/'/g,"\\'")+"' in parents and trashed=false",
     pageSize:'1000',
     orderBy:'name',
-    fields:'nextPageToken,files(id,name,mimeType,size,modifiedTime)',
+    corpora:'allDrives',
+    fields:'nextPageToken,files(id,name,mimeType,size,modifiedTime,shortcutDetails(targetId,targetMimeType))',
     key:apiKey,
     supportsAllDrives:'true',
     includeItemsFromAllDrives:'true'
@@ -41,8 +43,19 @@ async function listDriveFiles(apiKey,rootFolderId){
    const response=await driveRequest('https://www.googleapis.com/drive/v3/files?'+params.toString());
    const data=await response.json();
    for(const file of (data.files||[])){
-    if(file.mimeType==='application/pdf')all.push(file);
-    else if(file.mimeType==='application/vnd.google-apps.folder')pending.push(file.id);
+    if(file.mimeType==='application/pdf'){
+     if(!seenFiles.has(file.id)){all.push(file);seenFiles.add(file.id);}
+    }else if(file.mimeType==='application/vnd.google-apps.folder'){
+     pending.push(file.id);
+    }else if(file.mimeType==='application/vnd.google-apps.shortcut'){
+     const targetId=file.shortcutDetails?.targetId;
+     const targetMimeType=file.shortcutDetails?.targetMimeType;
+     if(targetId&&targetMimeType==='application/pdf'&&!seenFiles.has(targetId)){
+      all.push({...file,id:targetId,mimeType:targetMimeType});seenFiles.add(targetId);
+     }else if(targetId&&targetMimeType==='application/vnd.google-apps.folder'){
+      pending.push(targetId);
+     }
+    }
    }
    pageToken=data.nextPageToken||'';
   }while(pageToken);
