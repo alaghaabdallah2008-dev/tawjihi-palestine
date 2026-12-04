@@ -14,7 +14,7 @@ module.exports = async (req,res) => {
 
     if (action==='add' || action==='update') {
       const password=String(body.newPassword||'').trim();
-      if (password.length<10 || password.length>128) return h.json(res,400,{error:'يجب أن تتكون كلمة المرور من 10 أحرف على الأقل، وبحد أقصى 128.'});
+      if (!password || password.length>128) return h.json(res,400,{error:'أدخل كلمة مرور لا تتجاوز 128 حرفًا.'});
       const id=action==='update'?String(body.id||''):'';
       if (action==='update' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return h.json(res,400,{error:'المشرف المحدد غير صالح.'});
       const rows=await h.db('admin_passwords?select=id,password_hash');
