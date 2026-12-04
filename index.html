@@ -2266,8 +2266,6 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
         info.append(name,meta);
         const open=document.createElement('button');open.type='button';open.textContent='⬇ تحميل مباشر';open.style.cssText='padding:9px 13px;border:0;border-radius:8px;background:#c9a24b;color:#172943;font:inherit;font-weight:bold;cursor:pointer;';
         open.onclick=async()=>{
-          const tab=window.open('about:blank','_blank');
-          if(!tab){alert('اسمح بفتح النوافذ المنبثقة لتحميل الملف.');return;}
           open.disabled=true;open.textContent='جارٍ تجهيز الملف...';
           try{
             if(!f.url){
@@ -2275,8 +2273,9 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
               const data=await response.json();if(!response.ok||!data.url)throw new Error(data.error||'تعذر تجهيز رابط الملف');
               f.url=data.url;
             }
-            tab.location.href=f.url;
-          }catch(e){tab.close();alert(e.message||'تعذر فتح الملف.');}
+            // Start the download in the current page without opening another tab.
+            window.location.href=f.url;
+          }catch(e){alert(e.message||'تعذر تحميل الملف.');}
           finally{open.disabled=false;open.textContent='⬇ تحميل مباشر';}
         };
         card.append(info,open);
