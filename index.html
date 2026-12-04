@@ -2244,6 +2244,15 @@ if(node.type === 'admin-data-entry'){
     title.textContent='الطلاب المسجلون';
     main.appendChild(title);
     const users=Array.isArray(node.users)?node.users:[];
+    const totalBox=document.createElement('div');
+    totalBox.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:420px;margin:0 auto 18px;padding:15px 18px;border:1px solid #d8c28d;border-radius:14px;background:linear-gradient(145deg,#fff,#f7f2e6);color:#172943;box-shadow:0 5px 16px rgba(23,41,67,.08);';
+    const totalLabel=document.createElement('strong');
+    totalLabel.textContent='إجمالي عدد الطلاب المسجلين';
+    const totalValue=document.createElement('span');
+    totalValue.textContent=users.length.toLocaleString('ar');
+    totalValue.style.cssText='font-size:24px;font-weight:900;color:#9a7426;min-width:38px;text-align:center;';
+    totalBox.append(totalLabel,totalValue);
+    main.appendChild(totalBox);
     const table=document.createElement('table');
     table.style.cssText='width:100%;border-collapse:collapse;table-layout:fixed;color:#172943;text-align:center;background:white;font-size:13px;';
     const thead=document.createElement('thead');
