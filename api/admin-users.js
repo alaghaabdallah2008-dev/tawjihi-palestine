@@ -34,13 +34,28 @@ if (!(await h.adminAllowed(body.password))) {
 
     const data = await response.json();
 
+    // Prefer the latest website visit recorded in student_activity.
+    const activityResponse = await fetch(
+      `${supabaseUrl}/rest/v1/student_activity?select=user_id,last_seen`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`
+        }
+      }
+    );
+    const activityRows = activityResponse.ok ? await activityResponse.json() : [];
+    const lastSeenByUser = new Map(
+      (Array.isArray(activityRows) ? activityRows : []).map(row => [row.user_id, row.last_seen])
+    );
+
  const users = (data.users || []).map(user => ({
   id: user.id,
   name: user.user_metadata?.full_name || user.user_metadata?.name || 'طالب',
   avatar: user.user_metadata?.avatar_url || user.user_metadata?.picture || '',
   email: user.email,
   created_at: user.created_at,
-  last_sign_in_at: user.last_sign_in_at
+  last_sign_in_at: lastSeenByUser.get(user.id) || user.last_sign_in_at
 }));
     return h.json(res,200,{count:users.length,users});
 
