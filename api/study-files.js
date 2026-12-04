@@ -1,27 +1,44 @@
 const h=require('./_lib/inquiries');
 const crypto=require('crypto');
 const BUCKET='study-files';
+const MAX_FILE_SIZE=50*1024*1024;
+const allowed=['application/pdf','image/jpeg','image/png','image/webp','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+function safeName(value){return String(value||'file').replace(/[^\\p{L}\\p{N}._ -]/gu,'_').slice(0,120)||'file';}
+function safePath(value){const p=String(value||'').split('/');if(p.length!==2||p.some(x=>!x||x==='.'||x==='..'))throw new Error('مسار الملف غير صالح.');return p;}
 module.exports=async(req,res)=>{
  try{
   const body=h.bodyOf(req);
   if(req.method!=='POST') return h.json(res,405,{error:'Method not allowed'});
   const action=String(body.action||'list');
   const admin=await h.adminAllowed(body.adminPassword);
-  if(action==='upload'||action==='delete'){
+  if(['upload-url','complete-upload','delete'].includes(action)){
    if(!admin)return h.json(res,401,{error:'كلمة مرور المشرف غير صحيحة.'});
   }
-  if(action==='upload'){
+  if(action==='upload-url'){
    const title=String(body.title||'').trim().slice(0,120);
    const category=String(body.category||'عام').trim().slice(0,60);
-   const filename=String(body.fileName||'file').replace(/[^\p{L}\p{N}._ -]/gu,'_').slice(0,120);
+   const filename=safeName(body.fileName);
    const mime=String(body.mime||'application/octet-stream');
-   const allowed=['application/pdf','image/jpeg','image/png','image/webp','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+   const size=Number(body.size);
    if(!title||!allowed.includes(mime))return h.json(res,400,{error:'اسم الملف أو نوعه غير صالح.'});
-   const bytes=Buffer.from(String(body.base64||''),'base64');
-   if(!bytes.length||bytes.length>4*1024*1024)return h.json(res,400,{error:'حجم الملف يجب ألا يتجاوز 4 ميغابايت.'});
+   if(!Number.isSafeInteger(size)||size<1||size>MAX_FILE_SIZE)return h.json(res,400,{error:'حجم الملف يجب ألا يتجاوز 50 ميغابايت.'});
    const path=crypto.randomUUID()+'/'+Date.now()+'-'+filename;
-   await h.storage('object/'+BUCKET+'/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':mime,'x-upsert':'false'},body:bytes});
-   const rows=await h.db('study_files?select=*',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({title,category,file_name:filename,mime_type:mime,file_path:path,file_size:bytes.length,created_at:new Date().toISOString()})});
+   const signed=await h.storage('object/upload/sign/'+BUCKET+'/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+   const signedPath=signed.url||signed.signedURL||signed.signedUrl;
+   const token=signed.token;
+   if(!signedPath||!token)throw new Error('تعذر إنشاء رابط رفع آمن.');
+   const uploadUrl=signedPath.startsWith('http')?signedPath:(h.SUPABASE_URL+'/storage/v1'+signedPath);
+   return h.json(res,200,{path,token,uploadUrl});
+  }
+  if(action==='complete-upload'){
+   const title=String(body.title||'').trim().slice(0,120);
+   const category=String(body.category||'عام').trim().slice(0,60);
+   const filename=safeName(body.fileName);
+   const mime=String(body.mime||'application/octet-stream');
+   const size=Number(body.size);
+   const parts=safePath(body.path);
+   if(!title||!allowed.includes(mime)||!Number.isSafeInteger(size)||size<1||size>MAX_FILE_SIZE)return h.json(res,400,{error:'بيانات الملف غير صالحة.'});
+   const rows=await h.db('study_files?select=id',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({title,category,file_name:filename,mime_type:mime,file_path:parts.join('/'),file_size:size,created_at:new Date().toISOString()})});
    return h.json(res,200,{file:rows?.[0]});
   }
   if(action==='delete'){
@@ -39,7 +56,7 @@ module.exports=async(req,res)=>{
    if(!full?.[0])continue;
    const signed=await h.storage('object/sign/'+BUCKET+'/'+full[0].file_path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
    const u=signed.signedURL||signed.signedUrl;
-   files.push({...row,url:u?.startsWith('http')?u:(u? h.SUPABASE_URL+'/storage/v1'+u:null)});
+   files.push({...row,url:u?.startsWith('http')?u:(u?h.SUPABASE_URL+'/storage/v1'+u:null)});
   }
   return h.json(res,200,{files});
  }catch(e){return h.json(res,500,{error:e.message||'تعذر التعامل مع الملفات.'});}
