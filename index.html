@@ -1503,7 +1503,7 @@ const infoPage = { type:'about' };
 
 const homePage = pageItem('الرئيسية', [
   { ...dukhoolMenu, label: 'دخول' },
-  { type:'study-files-entry', label:'الملفات والملازم والكراسات' },
+  { type:'study-files-entry', label:'ملفات مرفقة من المنصة' },
   { type:'info-entry', label:'معلومات حول المنصة' },
   { type:'exams-entry', label:'الامتحانات القائمة الآن' },
   { type:'student-inquiries', label:'الأسئلة والاستفسارات' },
@@ -2142,7 +2142,7 @@ if(node.type === 'admin-dashboard'){
 }
 if(node.type === 'study-files' || node.type === 'admin-study-files'){
   const isAdmin=node.type==='admin-study-files';
-  const title=document.createElement('div');title.className='page-title';title.textContent=isAdmin?'إدارة الملفات والملازم':'الملفات والملازم والكراسات';main.appendChild(title);
+  const title=document.createElement('div');title.className='page-title';title.textContent=isAdmin?'إدارة الملفات والملازم':'ملفات مرفقة من المنصة';main.appendChild(title);
   const wrap=document.createElement('div');wrap.style.cssText='max-width:760px;margin:0 auto;';
   const search=document.createElement('input');search.type='search';search.placeholder='🔎 ابحث باسم الملزمة أو المادة...';search.style.cssText='width:100%;padding:14px;border:1px solid #c9a24b;border-radius:12px;margin-bottom:16px;font:inherit;box-sizing:border-box;';
   wrap.appendChild(search);
