@@ -310,7 +310,7 @@ async function signedDownload(path) {
   if (!signed) throw new Error('تعذر إنشاء رابط المرفق.');
   return signed.startsWith('http') ? signed : `${SUPABASE_URL}/storage/v1${signed}`;
 }
-module.exports = {json,bodyOf,adminAllowed,studentFromRequest,db,storage,validFile,safeStoragePath,conversation,studentOwnsConversation,addMessage,signedDownload,requireConfig,SUPABASE_URL,SERVICE_KEY,PUBLIC_KEY,BUCKET};
+module.exports = {json,bodyOf,adminAllowed,ownerAllowed,passwordHash,passwordMatches,studentFromRequest,db,storage,validFile,safeStoragePath,conversation,studentOwnsConversation,addMessage,signedDownload,requireConfig,SUPABASE_URL,SERVICE_KEY,PUBLIC_KEY,BUCKET};
 );
     if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
     const expected = Buffer.from(parts[2], 'hex');
@@ -427,4 +427,4 @@ async function signedDownload(path) {
   if (!signed) throw new Error('تعذر إنشاء رابط المرفق.');
   return signed.startsWith('http') ? signed : `${SUPABASE_URL}/storage/v1${signed}`;
 }
-module.exports = {json,bodyOf,adminAllowed,studentFromRequest,db,storage,validFile,safeStoragePath,conversation,studentOwnsConversation,addMessage,signedDownload,requireConfig,SUPABASE_URL,SERVICE_KEY,PUBLIC_KEY,BUCKET};
+module.exports = {json,bodyOf,adminAllowed,ownerAllowed,passwordHash,passwordMatches,studentFromRequest,db,storage,validFile,safeStoragePath,conversation,studentOwnsConversation,addMessage,signedDownload,requireConfig,SUPABASE_URL,SERVICE_KEY,PUBLIC_KEY,BUCKET};
