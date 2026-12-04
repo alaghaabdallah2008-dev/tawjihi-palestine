@@ -1503,7 +1503,7 @@ const infoPage = { type:'about' };
 
 const homePage = pageItem('الرئيسية', [
   { ...dukhoolMenu, label: 'دخول' },
-  { type:'daily-entry', label:'رسالة اليوم' },
+  { type:'study-files-entry', label:'الملفات والملازم والكراسات' },
   { type:'info-entry', label:'معلومات حول المنصة' },
   { type:'exams-entry', label:'الامتحانات القائمة الآن' },
   { type:'student-inquiries', label:'الأسئلة والاستفسارات' },
@@ -2134,10 +2134,67 @@ if(node.type === 'admin-dashboard'){
   };
   makeAction('💬','استفسارات الطلاب',()=>{stack.push({type:'admin-inquiries',label:'استفسارات الطلاب',adminPassword:node.adminPassword});render();});
   makeAction('👨‍🎓','الطلاب المسجلون',()=>{stack.push({type:'admin-students',label:'الطلاب المسجلون',users:node.users||[]});render();});
+  makeAction('📚','إدارة الملفات والملازم',()=>{stack.push({type:'admin-study-files',label:'إدارة الملفات والملازم',adminPassword:node.adminPassword});render();});
   makeAction('📝','إدارة الاختبارات',()=>{stack.push({type:'admin-exams',label:'إدارة الاختبارات',adminPassword:node.adminPassword});render();});
   makeAction('🔐','إدارة كلمات مرور المشرفين',()=>{stack.push({type:'admin-passwords-entry',label:'إدارة كلمات مرور المشرفين'});render();});
   main.appendChild(actionBar);
   return;
+}
+if(node.type === 'study-files' || node.type === 'admin-study-files'){
+  const isAdmin=node.type==='admin-study-files';
+  const title=document.createElement('div');title.className='page-title';title.textContent=isAdmin?'إدارة الملفات والملازم':'الملفات والملازم والكراسات';main.appendChild(title);
+  const wrap=document.createElement('div');wrap.style.cssText='max-width:760px;margin:0 auto;';
+  const search=document.createElement('input');search.type='search';search.placeholder='🔎 ابحث باسم الملزمة أو المادة...';search.style.cssText='width:100%;padding:14px;border:1px solid #c9a24b;border-radius:12px;margin-bottom:16px;font:inherit;box-sizing:border-box;';
+  wrap.appendChild(search);
+  let files=[];
+  const list=document.createElement('div');list.style.cssText='display:grid;gap:12px;';
+  wrap.appendChild(list);
+  let uploadPanel=null;
+  if(isAdmin){
+    uploadPanel=document.createElement('div');uploadPanel.className='about-text';uploadPanel.style.cssText='padding:16px;margin-bottom:18px;';
+    const label=document.createElement('strong');label.textContent='إضافة ملف جديد';
+    const fileTitle=document.createElement('input');fileTitle.placeholder='اسم الملف أو الملزمة';fileTitle.style.cssText='display:block;width:100%;padding:12px;margin:10px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
+    const category=document.createElement('input');category.placeholder='المادة أو التصنيف (مثلاً: كيمياء)';category.style.cssText='display:block;width:100%;padding:12px;margin:10px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
+    const picker=document.createElement('input');picker.type='file';picker.accept='.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp';picker.style.cssText='display:block;width:100%;margin:12px 0;font:inherit;';
+    const upload=document.createElement('button');upload.type='button';upload.textContent='رفع الملف';upload.style.cssText='padding:12px 20px;border:0;border-radius:9px;background:#172943;color:#e8c977;font:inherit;font-weight:bold;cursor:pointer;';
+    const status=document.createElement('div');status.style.cssText='margin-top:10px;font-weight:bold;';
+    uploadPanel.append(label,fileTitle,category,picker,upload,status);wrap.appendChild(uploadPanel);
+    upload.onclick=async()=>{
+      const f=picker.files?.[0];if(!fileTitle.value.trim()||!f){status.textContent='اكتب اسم الملف واختر الملف أولاً.';return;}
+      if(f.size>4*1024*1024){status.textContent='الحد الأقصى لحجم الملف 4 ميغابايت.';return;}
+      upload.disabled=true;upload.textContent='جارٍ رفع الملف...';status.textContent='يرجى الانتظار حتى يكتمل الرفع.';
+      try{
+        const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(f);});
+        const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload',adminPassword:node.adminPassword,title:fileTitle.value.trim(),category:category.value.trim()||'عام',fileName:f.name,mime:f.type||'application/octet-stream',base64})});
+        const data=await response.json();if(!response.ok)throw new Error(data.error||'فشل رفع الملف.');
+        fileTitle.value='';category.value='';picker.value='';status.textContent='تم رفع الملف وإضافته لقائمة الطلاب بنجاح.';await loadFiles();
+      }catch(e){status.textContent=e.message||'حدث خطأ أثناء الرفع.';}
+      finally{upload.disabled=false;upload.textContent='رفع الملف';}
+    };
+  }
+  const renderFiles=()=>{
+    list.innerHTML='';
+    const term=search.value.trim().toLocaleLowerCase();
+    const filtered=files.filter(f=>(f.title+' '+f.category+' '+f.file_name).toLocaleLowerCase().includes(term));
+    if(!filtered.length){const empty=document.createElement('div');empty.className='placeholder';empty.textContent=term?'لا توجد ملفات تطابق البحث.':'لا توجد ملفات مضافة حاليًا.';list.appendChild(empty);return;}
+    const groups=new Map();filtered.forEach(f=>{const k=f.category||'عام';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(f);});
+    groups.forEach((items,group)=>{
+      const heading=document.createElement('div');heading.style.cssText='color:#e8c977;font-weight:900;font-size:17px;margin:14px 2px 0;';heading.textContent=group;list.appendChild(heading);
+      items.forEach(f=>{
+        const card=document.createElement('div');card.style.cssText='display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:15px;border:1px solid rgba(201,162,75,.35);border-radius:13px;background:linear-gradient(160deg,#16233d,#101a2e);';
+        const info=document.createElement('div');info.style.cssText='flex:1;min-width:160px;';
+        const name=document.createElement('strong');name.textContent=f.title;name.style.color='#e8c977';
+        const meta=document.createElement('div');meta.style.cssText='font-size:12px;color:#a7a695;margin-top:5px;';meta.textContent=f.file_name+' · '+(f.file_size/1024).toFixed(0)+' KB';
+        info.append(name,meta);
+        const open=document.createElement('a');open.href=f.url||'#';open.target='_blank';open.rel='noopener';open.textContent='فتح / تنزيل';open.style.cssText='padding:9px 13px;border-radius:8px;background:#c9a24b;color:#172943;text-decoration:none;font-weight:bold;';
+        card.append(info,open);
+        if(isAdmin){const del=document.createElement('button');del.type='button';del.textContent='حذف';del.style.cssText='padding:9px 13px;border:0;border-radius:8px;background:#a52a2a;color:white;font:inherit;cursor:pointer;';del.onclick=async()=>{if(!confirm('هل تريد حذف هذا الملف؟'))return;del.disabled=true;try{const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',adminPassword:node.adminPassword,id:f.id})});const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر الحذف');await loadFiles();}catch(e){alert(e.message);}finally{del.disabled=false;}};card.appendChild(del);}
+        list.appendChild(card);
+      });
+    });
+  };
+  const loadFiles=async()=>{list.innerHTML='<div class="placeholder">جارٍ تحميل الملفات...</div>';try{const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر تحميل الملفات');files=data.files||[];renderFiles();}catch(e){list.innerHTML='';const error=document.createElement('div');error.className='warn-note';error.textContent=e.message;list.appendChild(error);}};
+  search.addEventListener('input',renderFiles);main.appendChild(wrap);loadFiles();return;
 }
 if(node.type === 'admin-inquiries'){
   renderAdminInquiries(main, node.adminPassword);
@@ -2542,6 +2599,14 @@ if(node.type === 'admin-data-entry'){
       a.rel='noopener noreferrer';
       a.innerHTML = `<span class="label"><span class="dot"></span>${child.label}</span><span class="arrow">↗</span>`;
       list.appendChild(a);
+      return;
+    }
+    if(child.type === 'study-files-entry'){
+      const el=document.createElement('div');
+      el.className='menu-item';
+      el.innerHTML='<span class="label"><span class="dot"></span>'+child.label+'</span><span class="arrow">‹</span>';
+      el.onclick=()=>{stack.push({type:'study-files',label:child.label});render();};
+      list.appendChild(el);
       return;
     }
     if(child.type === 'daily-entry'){
