@@ -3,7 +3,8 @@ const crypto=require('crypto');
 const BUCKET='study-files';
 const MAX_FILE_SIZE=50*1024*1024;
 const allowed=['application/pdf','image/jpeg','image/png','image/webp','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
-function safeName(value){return String(value||'file').replace(/[^\\p{L}\\p{N}._ -]/gu,'_').slice(0,120)||'file';}
+function safeName(value){return String(value||'file').replace(/[^\p{L}\p{N}._ -]/gu,'_').slice(0,120)||'file';}
+function fileExtension(mime){return ({'application/pdf':'.pdf','image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','application/msword':'.doc','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'.docx','application/vnd.ms-powerpoint':'.ppt','application/vnd.openxmlformats-officedocument.presentationml.presentation':'.pptx','application/vnd.ms-excel':'.xls','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'.xlsx'})[mime]||'';}
 function safePath(value){const p=String(value||'').split('/');if(p.length!==2||p.some(x=>!x||x==='.'||x==='..'))throw new Error('مسار الملف غير صالح.');return p;}
 module.exports=async(req,res)=>{
  try{
@@ -59,7 +60,11 @@ module.exports=async(req,res)=>{
    const signedUrl=u?.startsWith('http')?u:(u?h.SUPABASE_URL+'/storage/v1'+u:null);
    // Supabase forces a download and supplies the original filename through the download query parameter.
    const downloadUrl=signedUrl?(signedUrl+(signedUrl.includes('?')?'&':'?')+'download='+encodeURIComponent(row.file_name||'file')):null;
-   files.push({...row,url:downloadUrl});
+   const damagedName=/^_+(?:\\.[A-Za-z0-9]+)?$/.test(row.file_name||'');
+   const fallbackName=safeName(row.title||'ملف')+(fileExtension(row.mime_type)||'');
+   const originalName=damagedName?fallbackName:(row.file_name||fallbackName);
+   const finalUrl=signedUrl?(signedUrl+(signedUrl.includes('?')?'&':'?')+'download='+encodeURIComponent(originalName)):null;
+   files.push({...row,file_name:originalName,url:finalUrl});
   }
   return h.json(res,200,{files});
  }catch(e){return h.json(res,500,{error:e.message||'تعذر التعامل مع الملفات.'});}
