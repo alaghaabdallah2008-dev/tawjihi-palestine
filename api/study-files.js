@@ -59,8 +59,7 @@ module.exports=async(req,res)=>{
    const u=signed.signedURL||signed.signedUrl;
    const signedUrl=u?.startsWith('http')?u:(u?h.SUPABASE_URL+'/storage/v1'+u:null);
    // Supabase forces a download and supplies the original filename through the download query parameter.
-   const downloadUrl=signedUrl?(signedUrl+(signedUrl.includes('?')?'&':'?')+'download='+encodeURIComponent(row.file_name||'file')):null;
-   const damagedName=/^_+(?:\\.[A-Za-z0-9]+)?$/.test(row.file_name||'');
+   const damagedName=/^_+(?:\.[A-Za-z0-9]+)?$/.test(row.file_name||'');
    const fallbackName=safeName(row.title||'ملف')+(fileExtension(row.mime_type)||'');
    const originalName=damagedName?fallbackName:(row.file_name||fallbackName);
    const finalUrl=signedUrl?(signedUrl+(signedUrl.includes('?')?'&':'?')+'download='+encodeURIComponent(originalName)):null;
