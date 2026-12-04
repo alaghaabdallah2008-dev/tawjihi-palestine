@@ -33,7 +33,6 @@ async function listDriveFiles(apiKey,rootFolderId){
     q:"'"+folderId.replace(/'/g,"\\'")+"' in parents and trashed=false",
     pageSize:'1000',
     orderBy:'name',
-    corpora:'allDrives',
     fields:'nextPageToken,files(id,name,mimeType,size,modifiedTime,shortcutDetails(targetId,targetMimeType))',
     key:apiKey,
     supportsAllDrives:'true',
