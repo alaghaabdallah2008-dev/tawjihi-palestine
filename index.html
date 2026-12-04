@@ -2161,12 +2161,18 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
     uploadPanel.append(label,fileTitle,category,picker,upload,status);wrap.appendChild(uploadPanel);
     upload.onclick=async()=>{
       const f=picker.files?.[0];if(!fileTitle.value.trim()||!f){status.textContent='اكتب اسم الملف واختر الملف أولاً.';return;}
-      if(f.size>4*1024*1024){status.textContent='الحد الأقصى لحجم الملف 4 ميغابايت.';return;}
-      upload.disabled=true;upload.textContent='جارٍ رفع الملف...';status.textContent='يرجى الانتظار حتى يكتمل الرفع.';
+      if(f.size>50*1024*1024){status.textContent='الحد الأقصى لحجم الملف 50 ميغابايت حسب خطة Supabase المجانية.';return;}
+      upload.disabled=true;upload.textContent='جارٍ تجهيز الرفع...';status.textContent='جارٍ تجهيز الملف للرفع الآمن...';
       try{
-        const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(f);});
-        const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload',adminPassword:node.adminPassword,title:fileTitle.value.trim(),category:category.value.trim()||'عام',fileName:f.name,mime:f.type||'application/octet-stream',base64})});
-        const data=await response.json();if(!response.ok)throw new Error(data.error||'فشل رفع الملف.');
+        const meta={title:fileTitle.value.trim(),category:category.value.trim()||'عام',fileName:f.name,mime:f.type||'application/octet-stream',size:f.size};
+        const prepare=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload-url',adminPassword:node.adminPassword,...meta})});
+        const prepared=await prepare.json();if(!prepare.ok)throw new Error(prepared.error||'تعذر تجهيز رفع الملف.');
+        const barWrap=document.createElement('div');barWrap.style.cssText='height:8px;background:#d8dce3;border-radius:8px;overflow:hidden;margin-top:8px;';
+        const bar=document.createElement('div');bar.style.cssText='height:100%;width:0%;background:#29945d;transition:width .15s;';barWrap.appendChild(bar);status.textContent='جارٍ رفع الملف: 0%';status.appendChild(barWrap);
+        await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('PUT',prepared.uploadUrl,true);xhr.setRequestHeader('Content-Type',meta.mime);xhr.setRequestHeader('x-upsert','false');xhr.upload.onprogress=e=>{if(e.lengthComputable){const pct=Math.round(e.loaded/e.total*100);bar.style.width=pct+'%';status.firstChild.textContent='جارٍ رفع الملف: '+pct+'%';}};xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error('فشل رفع الملف إلى التخزين (HTTP '+xhr.status+').'));xhr.onerror=()=>reject(new Error('انقطع الاتصال أثناء رفع الملف.'));xhr.onabort=()=>reject(new Error('تم إلغاء رفع الملف.'));xhr.send(f);});
+        status.textContent='اكتمل رفع الملف، جارٍ حفظ بياناته...';
+        const finish=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'complete-upload',adminPassword:node.adminPassword,path:prepared.path,...meta})});
+        const data=await finish.json();if(!finish.ok)throw new Error(data.error||'تم رفع الملف لكن تعذر حفظ بياناته.');
         fileTitle.value='';category.value='';picker.value='';status.textContent='تم رفع الملف وإضافته لقائمة الطلاب بنجاح.';await loadFiles();
       }catch(e){status.textContent=e.message||'حدث خطأ أثناء الرفع.';}
       finally{upload.disabled=false;upload.textContent='رفع الملف';}
