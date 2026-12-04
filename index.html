@@ -2187,6 +2187,64 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
       }catch(e){status.textContent='تم رفع '+completed+' من '+selected.length+' ملفات.\n'+(e.message||'حدث خطأ أثناء الرفع.');if(completed)await loadFiles();}
       finally{upload.disabled=false;picker.disabled=false;fileTitle.disabled=false;category.disabled=false;upload.textContent='رفع الملفات المحددة';}
     };
+
+    const driveSection=document.createElement('div');
+    driveSection.style.cssText='border-top:1px solid rgba(201,162,75,.35);margin-top:20px;padding-top:18px;';
+    const driveTitle=document.createElement('strong');driveTitle.textContent='استيراد ملفات PDF من Google Drive';
+    const driveHint=document.createElement('div');driveHint.textContent='اعرض ملفات PDF الموجودة في المجلد العام، ثم اختر ما تريد نقله إلى ملفات المنصة.';driveHint.style.cssText='font-size:12px;color:#a7a695;margin:7px 0 10px;';
+    const driveFolder=document.createElement('input');driveFolder.value='1SeZUi_kejP81vLJtsnFfg4dd4LOYt5N8';driveFolder.placeholder='معرّف مجلد Google Drive';driveFolder.style.cssText='display:block;width:100%;padding:12px;margin:8px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;direction:ltr;';
+    const driveCategory=document.createElement('input');driveCategory.placeholder='تصنيف ملفات Drive (مثلاً: فيزياء)';driveCategory.value=category.value.trim();driveCategory.style.cssText='display:block;width:100%;padding:12px;margin:8px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
+    const driveLoad=document.createElement('button');driveLoad.type='button';driveLoad.textContent='عرض ملفات PDF في المجلد';driveLoad.style.cssText='padding:11px 16px;border:0;border-radius:9px;background:#172943;color:#e8c977;font:inherit;font-weight:bold;cursor:pointer;';
+    const driveList=document.createElement('div');driveList.style.cssText='display:grid;gap:7px;margin-top:12px;max-height:300px;overflow:auto;';
+    const driveStatus=document.createElement('div');driveStatus.style.cssText='margin-top:9px;font-weight:bold;white-space:pre-line;';
+    const driveImport=document.createElement('button');driveImport.type='button';driveImport.textContent='استيراد الملفات المحددة';driveImport.disabled=true;driveImport.style.cssText='padding:11px 16px;margin-top:10px;border:0;border-radius:9px;background:#c9a24b;color:#172943;font:inherit;font-weight:bold;cursor:pointer;';
+    let driveFiles=[];
+    driveLoad.onclick=async()=>{
+      const folderId=driveFolder.value.trim();
+      if(!folderId){driveStatus.textContent='أدخل معرّف مجلد Google Drive.';return;}
+      driveLoad.disabled=true;driveImport.disabled=true;driveStatus.textContent='جارٍ قراءة ملفات المجلد...';driveList.replaceChildren();
+      try{
+        const response=await fetch('/api/import-drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',adminPassword:node.adminPassword,folderId})});
+        const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر قراءة المجلد.');
+        driveFiles=data.files||[];driveList.replaceChildren();
+        if(!driveFiles.length){driveStatus.textContent='لم يتم العثور على ملفات PDF مباشرة داخل هذا المجلد.';return;}
+        const selectAllLabel=document.createElement('label');selectAllLabel.style.cssText='display:flex;align-items:center;gap:8px;padding:8px;background:rgba(201,162,75,.10);border-radius:8px;font-weight:bold;';
+        const selectAll=document.createElement('input');selectAll.type='checkbox';selectAll.checked=true;
+        const selectAllText=document.createElement('span');selectAllText.textContent='تحديد الكل ('+driveFiles.length+')';selectAllLabel.append(selectAll,selectAllText);driveList.appendChild(selectAllLabel);
+        const checks=[];
+        driveFiles.forEach(file=>{
+          const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px;border:1px solid rgba(201,162,75,.2);border-radius:8px;';
+          const check=document.createElement('input');check.type='checkbox';check.checked=Number(file.size||0)<=50*1024*1024;check.disabled=Number(file.size||0)>50*1024*1024;
+          const name=document.createElement('span');name.textContent=file.name+' ('+(Number(file.size||0)/1024/1024).toFixed(2)+' MB)';name.style.cssText='font-size:13px;overflow-wrap:anywhere;';
+          if(check.disabled){name.style.color='#e08b8b';name.textContent+=' — أكبر من 50 MB';}
+          row.append(check,name);driveList.appendChild(row);checks.push(check);check.addEventListener('change',()=>{selectAll.checked=checks.every(x=>x.checked||x.disabled);driveImport.disabled=!checks.some(x=>x.checked);});
+        });
+        selectAll.addEventListener('change',()=>{checks.forEach(x=>{if(!x.disabled)x.checked=selectAll.checked;});driveImport.disabled=!checks.some(x=>x.checked);});
+        driveImport.disabled=!checks.some(x=>x.checked);
+        driveStatus.textContent='تم العثور على '+driveFiles.length+' ملف PDF. أزل التحديد عن أي ملف لا تريد استيراده.';
+      }catch(e){driveStatus.textContent=e.message||'حدث خطأ أثناء قراءة Google Drive.';}
+      finally{driveLoad.disabled=false;}
+    };
+    driveImport.onclick=async()=>{
+      const selected=Array.from(driveList.querySelectorAll('label input[type="checkbox"]')).slice(1).map((check,i)=>check.checked?driveFiles[i]:null).filter(Boolean);
+      if(!selected.length){driveStatus.textContent='حدد ملفًا واحدًا على الأقل.';return;}
+      driveImport.disabled=true;driveLoad.disabled=true;driveFolder.disabled=true;driveCategory.disabled=true;
+      let imported=0,skipped=0,failed=[];
+      try{
+        for(let i=0;i<selected.length;i++){
+          const file=selected[i];driveStatus.textContent='جارٍ استيراد '+(i+1)+' من '+selected.length+': '+file.name;
+          try{
+            const response=await fetch('/api/import-drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'import',adminPassword:node.adminPassword,folderId:driveFolder.value.trim(),fileId:file.id,fileName:file.name,size:file.size,category:driveCategory.value.trim()||'عام'})});
+            const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر الاستيراد');
+            if(data.alreadyImported)skipped++;else imported++;
+          }catch(e){failed.push(file.name+': '+e.message);}
+        }
+        driveStatus.textContent='اكتمل الاستيراد. تمت إضافة '+imported+' ملف، وتجاوز '+skipped+' ملف مكرر.'+(failed.length?'\\nتعذر استيراد '+failed.length+' ملف:\\n'+failed.join('\\n'):'');
+        await loadFiles();
+      }finally{driveImport.disabled=false;driveLoad.disabled=false;driveFolder.disabled=false;driveCategory.disabled=false;}
+    };
+    driveSection.append(driveTitle,driveHint,driveFolder,driveCategory,driveLoad,driveList,driveImport,driveStatus);
+    uploadPanel.appendChild(driveSection);
   }
   // للمشرف: أدوات إضافة الملفات أولاً، ثم البحث وقائمة الملفات المرفقة أسفلها.
   if(isAdmin)wrap.appendChild(uploadPanel);
