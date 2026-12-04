@@ -15,8 +15,10 @@ module.exports = async (req,res) => {
     if (action==='add' || action==='update') {
       const password=String(body.newPassword||'').trim();
       if (password.length<10 || password.length>128) return h.json(res,400,{error:'يجب أن تتكون كلمة المرور من 10 أحرف على الأقل، وبحد أقصى 128.'});
+      const id=action==='update'?String(body.id||''):'';
+      if (action==='update' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return h.json(res,400,{error:'المشرف المحدد غير صالح.'});
       const rows=await h.db('admin_passwords?select=id,password_hash');
-      if ((rows||[]).some(row=>h.passwordMatches(password,row.password_hash))) return h.json(res,409,{error:'هذه كلمة المرور مستخدمة لمشرف آخر. اختر كلمة مختلفة.'});
+      if ((rows||[]).some(row=>row.id!==id && h.passwordMatches(password,row.password_hash))) return h.json(res,409,{error:'هذه كلمة المرور مستخدمة لمشرف آخر. اختر كلمة مختلفة.'});
       const hash=h.passwordHash(password);
       if (action==='add') {
         const created=await h.db('admin_passwords?select=id,created_at,updated_at,is_active',{
@@ -24,8 +26,6 @@ module.exports = async (req,res) => {
         });
         return h.json(res,200,{admin:created?.[0]||null});
       }
-      const id=String(body.id||'');
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return h.json(res,400,{error:'المشرف المحدد غير صالح.'});
       const updated=await h.db('admin_passwords?id=eq.'+encodeURIComponent(id)+'&select=id,created_at,updated_at,is_active',{
         method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({password_hash:hash,updated_at:new Date().toISOString(),is_active:true})
       });
