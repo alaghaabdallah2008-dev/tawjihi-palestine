@@ -3,7 +3,7 @@ module.exports = async (req,res) => {
   if (req.method !== 'POST') return h.json(res,405,{error:'Method not allowed'});
   try {
     const body=h.bodyOf(req);
-    if (!h.adminAllowed(body.password)) return h.json(res,401,{error:'كلمة مرور المشرف غير صحيحة.'});
+    if (!(await h.adminAllowed(body.password))) return h.json(res,401,{error:'كلمة مرور المشرف غير صحيحة.'});
     const action=String(body.action||'list');
     if (action==='list') {
       const exams=await h.db('exams?select=id,title,branch,subject,duration_minutes,questions,is_published,result_mode,results_release_at,results_released,created_at,updated_at&order=created_at.desc');
