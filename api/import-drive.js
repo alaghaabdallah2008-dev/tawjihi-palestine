@@ -1,0 +1,90 @@
+const h=require('./_lib/inquiries');
+const BUCKET='study-files';
+const MAX_FILE_SIZE=50*1024*1024;
+const FOLDER_ID='1SeZUi_kejP81vLJtsnFfg4dd4LOYt5N8';
+
+function safeName(value){
+ return String(value||'file').replace(/[^\\p{L}\\p{N}._ -]/gu,'_').slice(0,120)||'file';
+}
+function filePath(id){
+ if(!/^[A-Za-z0-9_-]{10,200}$/.test(String(id||'')))throw new Error('معرّف ملف Google Drive غير صالح.');
+ return 'drive/'+id+'.pdf';
+}
+async function driveRequest(url){
+ const response=await fetch(url);
+ if(!response.ok){
+  const message=await response.text();
+  throw new Error('Google Drive API رفض الطلب (HTTP '+response.status+'): '+message.slice(0,220));
+ }
+ return response;
+}
+async function listDriveFiles(apiKey,folderId){
+ const all=[];
+ let pageToken='';
+ do{
+  const params=new URLSearchParams({
+   q:"'"+folderId.replace(/'/g,"\\'")+"' in parents and trashed=false and mimeType='application/pdf'",
+   pageSize:'1000',
+   orderBy:'name',
+   fields:'nextPageToken,files(id,name,mimeType,size,modifiedTime)',
+   key:apiKey
+  });
+  if(pageToken)params.set('pageToken',pageToken);
+  const response=await driveRequest('https://www.googleapis.com/drive/v3/files?'+params.toString());
+  const data=await response.json();
+  all.push(...(data.files||[]));
+  pageToken=data.nextPageToken||'';
+ }while(pageToken);
+ return all;
+}
+module.exports=async(req,res)=>{
+ try{
+  if(req.method!=='POST')return h.json(res,405,{error:'Method not allowed'});
+  const body=h.bodyOf(req);
+  const admin=await h.adminAllowed(body.adminPassword);
+  if(!admin)return h.json(res,401,{error:'كلمة مرور المشرف غير صحيحة.'});
+  const apiKey=String(process.env.GOOGLE_DRIVE_API_KEY||'').trim();
+  if(!apiKey)return h.json(res,500,{error:'متغير GOOGLE_DRIVE_API_KEY غير موجود في إعدادات Vercel.'});
+  const folderId=String(body.folderId||FOLDER_ID).trim();
+  if(!/^[A-Za-z0-9_-]{10,200}$/.test(folderId))return h.json(res,400,{error:'رابط أو معرّف مجلد Google Drive غير صالح.'});
+  if(body.action==='list'){
+   const files=await listDriveFiles(apiKey,folderId);
+   return h.json(res,200,{files:files.map(f=>({id:f.id,name:f.name,size:Number(f.size||0),modifiedTime:f.modifiedTime||null}))});
+  }
+  if(body.action==='import'){
+   const id=String(body.fileId||'');
+   const path=filePath(id);
+   const existing=await h.db('study_files?select=id,title,file_name&file_path=eq.'+encodeURIComponent(path));
+   if(existing?.length)return h.json(res,200,{ok:true,alreadyImported:true,file:existing[0]});
+   const fileResponse=await driveRequest('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media&key='+encodeURIComponent(apiKey));
+   const contentType=(fileResponse.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+   const declaredSize=Number(fileResponse.headers.get('content-length')||body.size||0);
+   if(declaredSize>MAX_FILE_SIZE)return h.json(res,413,{error:'الملف '+safeName(body.fileName)+' يتجاوز الحد الأقصى 50 ميغابايت.'});
+   const buffer=Buffer.from(await fileResponse.arrayBuffer());
+   if(!buffer.length||buffer.length>MAX_FILE_SIZE)return h.json(res,413,{error:'حجم الملف فارغ أو يتجاوز 50 ميغابايت.'});
+   if(buffer.length<5||buffer.subarray(0,5).toString('ascii')!=='%PDF-')throw new Error('الملف الذي أعاده Google Drive ليس ملف PDF صالحًا أو يتطلب صلاحية إضافية.');
+   const filename=safeName(body.fileName||'ملف.pdf');
+   const title=filename.replace(/\.pdf$/i,'').slice(0,120)||'ملف PDF';
+   const category=String(body.category||'عام').trim().slice(0,60)||'عام';
+   await h.storage('object/'+BUCKET+'/'+path.split('/').map(encodeURIComponent).join('/'),{
+    method:'POST',
+    headers:{'Content-Type':'application/pdf','x-upsert':'false'},
+    body:buffer
+   });
+   try{
+    const rows=await h.db('study_files?select=id,title,file_name',{
+     method:'POST',
+     headers:{Prefer:'return=representation'},
+     body:JSON.stringify({title,category,file_name:filename,mime_type:'application/pdf',file_path:path,file_size:buffer.length,created_at:new Date().toISOString()})
+    });
+    return h.json(res,200,{ok:true,alreadyImported:false,file:rows?.[0]||null});
+   }catch(error){
+    try{await h.storage('object/'+BUCKET+'/'+path.split('/').map(encodeURIComponent).join('/'),{method:'DELETE'});}catch(_){}
+    throw error;
+   }
+  }
+  return h.json(res,400,{error:'الإجراء غير معروف.'});
+ }catch(e){
+  return h.json(res,500,{error:e.message||'تعذر استيراد ملفات Google Drive.'});
+ }
+};
