@@ -2145,10 +2145,8 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
   const title=document.createElement('div');title.className='page-title';title.textContent=isAdmin?'إدارة الملفات والملازم':'ملفات مرفقة من المنصة';main.appendChild(title);
   const wrap=document.createElement('div');wrap.style.cssText='max-width:760px;margin:0 auto;';
   const search=document.createElement('input');search.type='search';search.placeholder='🔎 ابحث باسم الملزمة أو المادة...';search.style.cssText='width:100%;padding:14px;border:1px solid #c9a24b;border-radius:12px;margin-bottom:16px;font:inherit;box-sizing:border-box;';
-  wrap.appendChild(search);
   let files=[];
   const list=document.createElement('div');list.style.cssText='display:grid;gap:12px;';
-  wrap.appendChild(list);
   let uploadPanel=null;
   if(isAdmin){
     uploadPanel=document.createElement('div');uploadPanel.className='about-text';uploadPanel.style.cssText='padding:16px;margin-bottom:18px;';
@@ -2158,7 +2156,7 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
     const picker=document.createElement('input');picker.type='file';picker.accept='.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp';picker.style.cssText='display:block;width:100%;margin:12px 0;font:inherit;';
     const upload=document.createElement('button');upload.type='button';upload.textContent='رفع الملف';upload.style.cssText='padding:12px 20px;border:0;border-radius:9px;background:#172943;color:#e8c977;font:inherit;font-weight:bold;cursor:pointer;';
     const status=document.createElement('div');status.style.cssText='margin-top:10px;font-weight:bold;';
-    uploadPanel.append(label,fileTitle,category,picker,upload,status);wrap.appendChild(uploadPanel);
+    uploadPanel.append(label,fileTitle,category,picker,upload,status);
     upload.onclick=async()=>{
       const f=picker.files?.[0];if(!fileTitle.value.trim()||!f){status.textContent='اكتب اسم الملف واختر الملف أولاً.';return;}
       if(f.size>50*1024*1024){status.textContent='الحد الأقصى لحجم الملف 50 ميغابايت حسب خطة Supabase المجانية.';return;}
@@ -2178,6 +2176,10 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
       finally{upload.disabled=false;upload.textContent='رفع الملف';}
     };
   }
+  // للمشرف: أدوات إضافة الملفات أولاً، ثم البحث وقائمة الملفات المرفقة أسفلها.
+  if(isAdmin)wrap.appendChild(uploadPanel);
+  wrap.appendChild(search);
+  wrap.appendChild(list);
   const renderFiles=()=>{
     list.innerHTML='';
     const term=search.value.trim().toLocaleLowerCase();
