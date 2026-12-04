@@ -55,7 +55,9 @@ if (!(await h.adminAllowed(body.password))) {
   avatar: user.user_metadata?.avatar_url || user.user_metadata?.picture || '',
   email: user.email,
   created_at: user.created_at,
-  last_sign_in_at: lastSeenByUser.get(user.id) || user.last_sign_in_at
+  last_sign_in_at: lastSeenByUser.get(user.id) || user.last_sign_in_at,
+  is_online: !!lastSeenByUser.get(user.id) &&
+    (Date.now() - new Date(lastSeenByUser.get(user.id)).getTime()) <= 120000
 }));
     // Show the most recently active students first; students without a visit go last.
     users.sort((a, b) => {
