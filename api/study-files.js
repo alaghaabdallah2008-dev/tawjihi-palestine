@@ -12,7 +12,7 @@ module.exports=async(req,res)=>{
   if(req.method!=='POST') return h.json(res,405,{error:'Method not allowed'});
   const action=String(body.action||'list');
   const admin=await h.adminAllowed(body.adminPassword);
-  if(['upload-url','complete-upload','delete'].includes(action)){
+  if(['upload-url','complete-upload','delete','rename'].includes(action)){
    if(!admin)return h.json(res,401,{error:'كلمة مرور المشرف غير صحيحة.'});
   }
   if(action==='upload-url'){
@@ -42,6 +42,15 @@ module.exports=async(req,res)=>{
    if(!title||!allowed.includes(mime)||!Number.isSafeInteger(size)||size<1||size>MAX_FILE_SIZE)return h.json(res,400,{error:'بيانات الملف غير صالحة.'});
    const rows=await h.db('study_files?select=id',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({title,category,file_name:filename,mime_type:mime,file_path:parts.join('/'),file_size:size,created_at:new Date().toISOString()})});
    return h.json(res,200,{file:rows?.[0]});
+  }
+  if(action==='rename'){
+   const id=String(body.id||'').trim();
+   const title=String(body.title||'').trim().slice(0,120);
+   if(!id||!title)return h.json(res,400,{error:'اكتب اسمًا صالحًا للملف.'});
+   const existing=await h.db('study_files?id=eq.'+encodeURIComponent(id)+'&select=id');
+   if(!existing?.length)return h.json(res,404,{error:'الملف غير موجود.'});
+   await h.db('study_files?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({title})});
+   return h.json(res,200,{ok:true,title});
   }
   if(action==='delete'){
    const id=String(body.id||'');
