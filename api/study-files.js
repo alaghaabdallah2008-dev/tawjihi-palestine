@@ -54,10 +54,9 @@ module.exports=async(req,res)=>{
   for(const row of rows||[]){
    const full=await h.db('study_files?id=eq.'+encodeURIComponent(row.id)+'&select=file_path');
    if(!full?.[0])continue;
-   const signed=await h.storage('object/sign/'+BUCKET+'/'+full[0].file_path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
+   const signed=await h.storage('object/sign/'+BUCKET+'/'+full[0].file_path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600,download:row.file_name||'file'})});
    const u=signed.signedURL||signed.signedUrl;
-   const baseUrl=u?.startsWith('http')?u:(u?h.SUPABASE_URL+'/storage/v1'+u:null);
-   const downloadUrl=baseUrl?(baseUrl+(baseUrl.includes('?')?'&':'?')+'download='+encodeURIComponent(row.file_name||'file')):null;
+   const downloadUrl=u?.startsWith('http')?u:(u?h.SUPABASE_URL+'/storage/v1'+u:null);
    files.push({...row,url:downloadUrl});
   }
   return h.json(res,200,{files});
