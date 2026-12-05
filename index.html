@@ -2151,6 +2151,7 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
   if(isAdmin){
     uploadPanel=document.createElement('div');uploadPanel.className='about-text';uploadPanel.style.cssText='padding:16px;margin-bottom:18px;';
     const label=document.createElement('strong');label.textContent='إضافة ملف جديد';
+    const filesCount=document.createElement('div');filesCount.textContent='عدد الملفات الموجودة: جارٍ التحميل...';filesCount.style.cssText='margin:8px 0 14px;padding:10px 12px;border:1px solid rgba(201,162,75,.35);border-radius:9px;color:#e8c977;font-weight:bold;font-size:14px;';
     const fileTitle=document.createElement('input');fileTitle.placeholder='اسم الملف أو الملزمة';fileTitle.style.cssText='display:block;width:100%;padding:12px;margin:10px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
     const category=document.createElement('input');category.placeholder='المادة أو التصنيف (مثلاً: كيمياء)';category.style.cssText='display:block;width:100%;padding:12px;margin:10px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
     fileTitle.placeholder='اسم موحّد للملفات (اختياري)';
@@ -2158,7 +2159,7 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
     const pickerHint=document.createElement('div');pickerHint.textContent='يمكنك اختيار عدة ملفات مرة واحدة (حتى 50 ميغابايت لكل ملف).';pickerHint.style.cssText='font-size:12px;color:#a7a695;margin-top:-5px;';
     const upload=document.createElement('button');upload.type='button';upload.textContent='رفع الملفات المحددة';upload.style.cssText='padding:12px 20px;border:0;border-radius:9px;background:#172943;color:#e8c977;font:inherit;font-weight:bold;cursor:pointer;';
     const status=document.createElement('div');status.style.cssText='margin-top:10px;font-weight:bold;white-space:pre-line;';
-    uploadPanel.append(label,fileTitle,category,picker,pickerHint,upload,status);
+    uploadPanel.append(label,filesCount,fileTitle,category,picker,pickerHint,upload,status);
     upload.onclick=async()=>{
       const selected=Array.from(picker.files||[]);
       if(!selected.length){status.textContent='اختر ملفًا واحدًا على الأقل.';return;}
@@ -2309,7 +2310,7 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
       });
     });
   };
-  const loadFiles=async()=>{list.innerHTML='<div class="placeholder">جارٍ تحميل الملفات...</div>';try{const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر تحميل الملفات');files=data.files||[];renderFiles();}catch(e){list.innerHTML='';const error=document.createElement('div');error.className='warn-note';error.textContent=e.message;list.appendChild(error);}};
+  const loadFiles=async()=>{list.innerHTML='<div class="placeholder">جارٍ تحميل الملفات...</div>';try{const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر تحميل الملفات');files=data.files||[];if(isAdmin)filesCount.textContent='عدد الملفات الموجودة: '+files.length;renderFiles();}catch(e){list.innerHTML='';const error=document.createElement('div');error.className='warn-note';error.textContent=e.message;list.appendChild(error);}};
   search.addEventListener('input',renderFiles);main.appendChild(wrap);loadFiles();return;
 }
 if(node.type === 'admin-inquiries'){
