@@ -2148,10 +2148,11 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
   let files=[];
   const list=document.createElement('div');list.style.cssText='display:grid;gap:12px;';
   let uploadPanel=null;
+  let filesCount=null;
   if(isAdmin){
     uploadPanel=document.createElement('div');uploadPanel.className='about-text';uploadPanel.style.cssText='padding:16px;margin-bottom:18px;';
     const label=document.createElement('strong');label.textContent='إضافة ملف جديد';
-    const filesCount=document.createElement('div');filesCount.textContent='عدد الملفات الموجودة: جارٍ التحميل...';filesCount.style.cssText='margin:8px 0 14px;padding:10px 12px;border:1px solid rgba(201,162,75,.35);border-radius:9px;color:#e8c977;font-weight:bold;font-size:14px;';
+    filesCount=document.createElement('div');filesCount.textContent='عدد الملفات الموجودة: جارٍ التحميل...';filesCount.style.cssText='margin:8px 0 14px;padding:10px 12px;border:1px solid rgba(201,162,75,.35);border-radius:9px;color:#e8c977;font-weight:bold;font-size:14px;';
     const fileTitle=document.createElement('input');fileTitle.placeholder='اسم الملف أو الملزمة';fileTitle.style.cssText='display:block;width:100%;padding:12px;margin:10px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
     const category=document.createElement('input');category.placeholder='المادة أو التصنيف (مثلاً: كيمياء)';category.style.cssText='display:block;width:100%;padding:12px;margin:10px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
     fileTitle.placeholder='اسم موحّد للملفات (اختياري)';
