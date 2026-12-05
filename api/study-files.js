@@ -76,26 +76,8 @@ module.exports=async(req,res)=>{
    const finalUrl=signedUrl+(signedUrl.includes('?')?'&':'?')+'download='+encodeURIComponent(originalName);
    return h.json(res,200,{url:finalUrl});
   }
-  // Load all file links in parallel batches so the page is ready to open files immediately.
-  const rows=await h.db('study_files?select=id,title,category,file_name,mime_type,file_size,created_at,file_path&order=created_at.desc');
-  const files=[];
-  const batchSize=15;
-  for(let i=0;i<(rows||[]).length;i+=batchSize){
-   const batch=rows.slice(i,i+batchSize);
-   const ready=await Promise.all(batch.map(async row=>{
-    const damagedName=/^_+(?:\\.[A-Za-z0-9]+)?$/.test(row.file_name||'');
-    const fallbackName=safeName(row.title||'ملف')+(fileExtension(row.mime_type)||'');
-    const fileName=damagedName?fallbackName:(row.file_name||fallbackName);
-    try{
-     const signed=await h.storage('object/sign/'+BUCKET+'/'+row.file_path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
-     const u=signed.signedURL||signed.signedUrl;
-     const signedUrl=u?.startsWith('http')?u:(u?h.SUPABASE_URL+'/storage/v1'+u:null);
-     const url=signedUrl?(signedUrl+(signedUrl.includes('?')?'&':'?')+'download='+encodeURIComponent(fileName)):null;
-     return {...row,file_name:fileName,url};
-    }catch(_){return {...row,file_name:fileName,url:null};}
-   }));
-   files.push(...ready);
-  }
-  return h.json(res,200,{files:files.map(({file_path,...file})=>file)});
+  // Return file metadata only. Generate a signed URL only when a student clicks a file.
+  const rows=await h.db('study_files?select=id,title,category,file_name,mime_type,file_size,created_at&order=created_at.desc');
+  return h.json(res,200,{files:rows||[]});
  }catch(e){return h.json(res,500,{error:e.message||'تعذر التعامل مع الملفات.'});}
 };
