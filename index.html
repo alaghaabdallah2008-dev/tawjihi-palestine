@@ -2198,6 +2198,8 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
     const driveList=document.createElement('div');driveList.style.cssText='display:grid;gap:7px;margin-top:12px;max-height:300px;overflow:auto;';
     const driveStatus=document.createElement('div');driveStatus.style.cssText='margin-top:9px;font-weight:bold;white-space:pre-line;';
     const driveImport=document.createElement('button');driveImport.type='button';driveImport.textContent='استيراد الملفات المحددة';driveImport.disabled=true;driveImport.style.cssText='padding:11px 16px;margin-top:10px;border:0;border-radius:9px;background:#c9a24b;color:#172943;font:inherit;font-weight:bold;cursor:pointer;';
+    const driveStop=document.createElement('button');driveStop.type='button';driveStop.textContent='إيقاف الاستيراد';driveStop.disabled=true;driveStop.style.cssText='padding:11px 16px;margin:10px 0 0 8px;border:1px solid #c96b6b;border-radius:9px;background:transparent;color:#e08b8b;font:inherit;font-weight:bold;cursor:pointer;';
+    let driveStopRequested=false;
     let driveFiles=[];
     driveLoad.onclick=async()=>{
       const folderId=driveFolder.value.trim();
@@ -2237,7 +2239,8 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
       const selected=Array.from(driveList.querySelectorAll('label input[type="checkbox"]')).slice(1).map((check,i)=>check.checked?driveFiles[i]:null).filter(Boolean);
       if(!selected.length){driveStatus.textContent='حدد ملفًا واحدًا على الأقل.';return;}
       driveImport.disabled=true;driveLoad.disabled=true;driveFolder.disabled=true;driveCategory.disabled=true;
-      let imported=0,skipped=0,failed=[];
+      driveStopRequested=false;driveStop.disabled=false;driveImport.textContent='جارٍ الاستيراد...';
+      let imported=0,skipped=0,failed=[],processed=0;
       try{
         for(let i=0;i<selected.length;i++){
           const file=selected[i];driveStatus.textContent='جارٍ استيراد '+(i+1)+' من '+selected.length+': '+file.name;
@@ -2246,12 +2249,22 @@ if(node.type === 'study-files' || node.type === 'admin-study-files'){
             const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر الاستيراد');
             if(data.alreadyImported)skipped++;else imported++;
           }catch(e){failed.push(file.name+': '+e.message);}
+          processed++;
+          if(driveStopRequested)break;
         }
-        driveStatus.textContent='اكتمل الاستيراد. تمت إضافة '+imported+' ملف، وتجاوز '+skipped+' ملف مكرر.'+(failed.length?'\\nتعذر استيراد '+failed.length+' ملف:\\n'+failed.join('\\n'):'');
+        const stopped=driveStopRequested&&processed<selected.length;
+        driveStatus.textContent=(stopped?'تم إيقاف الاستيراد بناءً على طلبك. ':'انتهت محاولة الاستيراد. ')
+          +'أُضيف '+imported+' ملف، وتم تجاوز '+skipped+' ملف سبق استيراده.'
+          +(stopped?'\\nيمكنك إعادة عرض الملفات وبدء الاستيراد مرة أخرى؛ الملفات المحفوظة ستُتجاوز تلقائيًا ويُستكمل الباقي.':'')
+          +(failed.length?'\\nتعذر استيراد '+failed.length+' ملف:\\n'+failed.join('\\n'):'');
         await loadFiles();
-      }finally{driveImport.disabled=false;driveLoad.disabled=false;driveFolder.disabled=false;driveCategory.disabled=false;}
+      }finally{
+        driveStop.disabled=true;driveImport.disabled=false;driveImport.textContent='استيراد الملفات المحددة';
+        driveLoad.disabled=false;driveFolder.disabled=false;driveCategory.disabled=false;
+      }
     };
-    driveSection.append(driveTitle,driveHint,driveFolder,driveCategory,driveLoad,driveList,driveImport,driveStatus);
+    driveStop.onclick=()=>{driveStopRequested=true;driveStop.disabled=true;driveStatus.textContent='سيتم إيقاف الاستيراد بعد انتهاء الملف الجاري...';};
+    driveSection.append(driveTitle,driveHint,driveFolder,driveCategory,driveLoad,driveList,driveImport,driveStop,driveStatus);
     uploadPanel.appendChild(driveSection);
   }
   // للمشرف: أدوات إضافة الملفات أولاً، ثم البحث وقائمة الملفات المرفقة أسفلها.
