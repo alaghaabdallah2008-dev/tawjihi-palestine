@@ -1866,7 +1866,9 @@ function renderAdminExams(main,password,programOnly=false){
       const table=document.createElement('div');table.style.cssText='overflow:auto;';
       const t=document.createElement('table');t.style.cssText='width:100%;border-collapse:collapse;min-width:850px;font-size:13px;';
       const header=document.createElement('tr');
-      ['اسم الطالب','البريد الإلكتروني','اختبار 1','اختبار 2','اختبار 3','اختبار 4','اختبار 5','اختبار 6','اختبار 7','المعدل'].forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:9px;border:1px solid #c9a24b;background:#172943;color:#e8c977;';header.appendChild(th);});
+      const programExams=[...(data.exams||[])].sort((a,b)=>Number(a.program_slot)-Number(b.program_slot));
+      const labels=['اسم الطالب','البريد الإلكتروني',...Array.from({length:7},(_,i)=>{const ex=programExams.find(x=>Number(x.program_slot)===i+1);return ex?(ex.subject||ex.title||('الامتحان '+(i+1))):('الامتحان '+(i+1));}),'المعدل'];
+      labels.forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:9px;border:1px solid #c9a24b;background:#172943;color:#e8c977;';header.appendChild(th);});
       t.appendChild(header);
       data.students.forEach(student=>{
         const tr=document.createElement('tr');
