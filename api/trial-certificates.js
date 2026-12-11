@@ -12,14 +12,16 @@ module.exports=async(req,res)=>{
   }
   if(req.method!=='POST')return h.json(res,405,{error:'Method not allowed'});
   const user=await h.studentFromRequest(req);if(!user?.id)return h.json(res,401,{error:'سجّل الدخول أولاً.'});
-  const exams=await h.db("exams?program_code=eq.trial2026_1&is_published=eq.true&select=id,title,subject,program_slot,closes_at,result_mode,results_release_at,results_released&order=program_slot.asc");
+  const exams=await h.db("exams?program_code=eq.trial2026_1&is_published=eq.true&select=id,title,subject,program_slot,questions,closes_at,result_mode,results_release_at,results_released&order=program_slot.asc");
   const now=Date.now();
-  if((exams||[]).length!==6||!exams.every(e=>e.program_slot>=1&&e.program_slot<=6&&e.closes_at&&Date.parse(e.closes_at)<=now&&released(e,now)))return h.json(res,403,{error:'تصدر الشهادة بعد إغلاق الامتحانات الستة وإعلان نتائجها جميعًا.'});
+  const slots=(exams||[]).map(e=>Number(e.program_slot));
+  if((exams||[]).length!==6||new Set(slots).size!==6||!exams.every(e=>Number(e.program_slot)>=1&&Number(e.program_slot)<=6&&Array.isArray(e.questions)&&e.questions.length===40&&e.closes_at&&Date.parse(e.closes_at)<=now&&released(e,now)))return h.json(res,403,{error:'تصدر الشهادة بعد إغلاق الامتحانات الستة وإعلان نتائجها جميعًا، على أن يحتوي كل امتحان على 40 سؤالاً.'});
   const [results,absences]=await Promise.all([
-   h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score'),
-   h.db('trial_exam_absences?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score')
+   h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions'),
+   h.db('trial_exam_absences?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions')
   ]);
-  const scores=new Map();for(const r of [...(results||[]),...(absences||[])])scores.set(r.exam_id,Number(r.score)||0);
+  const records=[...(results||[]),...(absences||[])];
+  const scores=new Map();for(const r of records){if(Number(r.total_questions)!==40)return h.json(res,409,{error:'تعذر إصدار الشهادة لأن إحدى نتائج البرنامج لا تتضمن 40 سؤالاً معتمداً.'});scores.set(r.exam_id,Number(r.score)||0);}
   if(!exams.every(e=>scores.has(e.id)))return h.json(res,403,{error:'لم تكتمل نتائجك الستة بعد. انتظر تسجيل الغياب تلقائيًا إذا تغيبت عن امتحان.'});
   const subjects=exams.map(e=>({slot:Number(e.program_slot),subject:String(e.subject||e.title||'المادة'),score:scores.get(e.id)}));
   const total=subjects.reduce((sum,x)=>sum+x.score,0);
