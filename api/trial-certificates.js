@@ -12,7 +12,7 @@ module.exports=async(req,res)=>{
   }
   if(req.method!=='POST')return h.json(res,405,{error:'Method not allowed'});
   const user=await h.studentFromRequest(req);if(!user?.id)return h.json(res,401,{error:'سجّل الدخول أولاً.'});
-  const exams=await h.db("exams?program_code=eq.trial2026_1&is_published=eq.true&select=id,program_slot,closes_at,result_mode,results_release_at,results_released&order=program_slot.asc");
+  const exams=await h.db("exams?program_code=eq.trial2026_1&is_published=eq.true&select=id,title,subject,program_slot,closes_at,result_mode,results_release_at,results_released&order=program_slot.asc");
   const now=Date.now();
   if((exams||[]).length!==6||!exams.every(e=>e.program_slot>=1&&e.program_slot<=6&&e.closes_at&&Date.parse(e.closes_at)<=now&&released(e,now)))return h.json(res,403,{error:'تصدر الشهادة بعد إغلاق الامتحانات الستة وإعلان نتائجها جميعًا.'});
   const [results,absences]=await Promise.all([
