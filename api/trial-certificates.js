@@ -14,14 +14,14 @@ module.exports=async(req,res)=>{
   const user=await h.studentFromRequest(req);if(!user?.id)return h.json(res,401,{error:'سجّل الدخول أولاً.'});
   const exams=await h.db("exams?program_code=eq.trial2026_1&is_published=eq.true&select=id,program_slot,closes_at,result_mode,results_release_at,results_released&order=program_slot.asc");
   const now=Date.now();
-  if((exams||[]).length!==8||!exams.every(e=>e.program_slot>=1&&e.program_slot<=8&&e.closes_at&&Date.parse(e.closes_at)<=now&&released(e,now)))return h.json(res,403,{error:'تصدر الشهادة بعد إغلاق الامتحانات الثمانية وإعلان نتائجها جميعًا.'});
+  if((exams||[]).length!==6||!exams.every(e=>e.program_slot>=1&&e.program_slot<=6&&e.closes_at&&Date.parse(e.closes_at)<=now&&released(e,now)))return h.json(res,403,{error:'تصدر الشهادة بعد إغلاق الامتحانات الستة وإعلان نتائجها جميعًا.'});
   const [results,absences]=await Promise.all([
    h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score'),
    h.db('trial_exam_absences?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score')
   ]);
   const scores=new Map();for(const r of [...(results||[]),...(absences||[])])scores.set(r.exam_id,Number(r.score)||0);
-  if(!exams.every(e=>scores.has(e.id)))return h.json(res,403,{error:'لم تكتمل نتائجك الثمانية بعد. انتظر تسجيل الغياب تلقائيًا إذا تغيبت عن امتحان.'});
-  const average=Math.round(exams.reduce((sum,e)=>sum+scores.get(e.id),0)/8*100)/100;
+  if(!exams.every(e=>scores.has(e.id)))return h.json(res,403,{error:'لم تكتمل نتائجك الستة بعد. انتظر تسجيل الغياب تلقائيًا إذا تغيبت عن امتحان.'});
+  const average=Math.round(exams.reduce((sum,e)=>sum+scores.get(e.id),0)/6*100)/100;
   const name=user.user_metadata?.full_name||user.user_metadata?.name||user.email||'طالب';
   const code=crypto.randomBytes(6).toString('hex').toUpperCase();
   await h.db('trial_exam_certificates?on_conflict=student_id,program_code',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({student_id:user.id,student_name:name,student_email:user.email||'',program_code:'trial2026_1',average,certificate_code:code})});
