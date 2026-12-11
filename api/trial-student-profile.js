@@ -1,11 +1,11 @@
 const h=require('./_lib/inquiries');
 
 function cleanName(value){
-  return String(value||'').trim().replace(/\\s+/g,' ');
+  return String(value||'').trim().replace(/\s+/g,' ');
 }
 function validFourPartName(value){
   const parts=value.split(' ');
-  return parts.length===4 && parts.every(part=>/^[\\p{L}][\\p{L}\\p{M}'’ـ-]{0,39}$/u.test(part));
+  return parts.length===4 && parts.every(part=>/^[\p{L}][\p{L}\p{M}'’ـ-]{0,39}$/u.test(part));
 }
 
 module.exports=async(req,res)=>{
