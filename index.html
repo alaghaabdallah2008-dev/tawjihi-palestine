@@ -1862,6 +1862,7 @@ function examInput(placeholder,value='',type='text'){
   return el;
 }
 function examLabel(text){const l=inquiryEl('label',text);l.style.cssText='display:block;color:#e8c977;font-weight:700;margin-top:8px;';return l;}
+const TRIAL_SUBJECTS=['اللغة العربية','الفيزياء','الكيمياء','الأحياء','الرياضيات','اللغة الإنجليزية'];
 function renderAdminExams(main,password,programOnly=false){
   const title=inquiryEl('div',programOnly?'إنشاء الاختبارات التجريبية 2026 (1)':'إدارة الاختبارات','page-title');main.appendChild(title);
   const status=inquiryEl('div');main.appendChild(status);
@@ -1887,7 +1888,7 @@ function renderAdminExams(main,password,programOnly=false){
       const t=document.createElement('table');t.style.cssText='width:100%;border-collapse:collapse;min-width:850px;font-size:13px;';
       const header=document.createElement('tr');
       const programExams=[...(data.exams||[])].sort((a,b)=>Number(a.program_slot)-Number(b.program_slot));
-      const labels=['اسم الطالب','البريد الإلكتروني',...Array.from({length:6},(_,i)=>{const ex=programExams.find(x=>Number(x.program_slot)===i+1);return ex?(ex.subject||ex.title||('الامتحان '+(i+1))):('الامتحان '+(i+1));}),'المعدل'];
+      const labels=['اسم الطالب','البريد الإلكتروني',...TRIAL_SUBJECTS,'المعدل'];
       labels.forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:9px;border:1px solid #c9a24b;background:#172943;color:#e8c977;';header.appendChild(th);});
       t.appendChild(header);
       data.students.forEach(student=>{
@@ -1940,6 +1941,7 @@ function renderAdminExams(main,password,programOnly=false){
     const subjectInput=examInput('المادة',ex?.subject||'');
     const durationInput=examInput('المدة بالدقائق',ex?.duration_minutes||30,'number');
     const slotInput=examInput('رقم الامتحان من 1 إلى 6',ex?.program_slot||(programExams.filter(x=>x.program_code==='trial2026_1').length+1),'number');
+    if(programOnly){subjectInput.readOnly=true;subjectInput.placeholder='تُحدد المادة تلقائياً حسب رقم الامتحان';const syncTrialSubject=()=>{const slot=Number(slotInput.value);subjectInput.value=Number.isInteger(slot)&&slot>=1&&slot<=6?TRIAL_SUBJECTS[slot-1]:'';};slotInput.addEventListener('input',syncTrialSubject);syncTrialSubject();}
     const openInput=examInput('موعد فتح الامتحان',ex?.opens_at?(()=>{const d=new Date(ex.opens_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
     const closeInput=examInput('موعد إغلاق الامتحان',ex?.closes_at?(()=>{const d=new Date(ex.closes_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
     openInput.style.direction=closeInput.style.direction='ltr';openInput.style.colorScheme=closeInput.style.colorScheme='dark';
@@ -2117,9 +2119,7 @@ async function renderStudentExams(main){
           const subjects=Array.isArray(c.subjects)?c.subjects.slice().sort((a,b)=>Number(a.slot)-Number(b.slot)):[];
           if(subjects.length!==6)throw new Error('بيانات علامات المواد الست غير مكتملة. تواصل مع إدارة المنصة.');
           const total=subjects.reduce((sum,x)=>sum+Number(x.score||0),0);
-          const verify=location.origin+'/api/trial-certificates?code='+encodeURIComponent(c.code);
-          const qr='https://api.qrserver.com/v1/create-qr-code/?size=130x130&margin=2&data='+encodeURIComponent(verify);
-          const rows=subjects.map((x,i)=>'<tr><td>'+String(i+1)+'</td><td>'+esc(x.subject)+'</td><td>'+Number(x.score).toFixed(2)+'%</td></tr>').join('');
+          const rows=subjects.map((x,i)=>'<tr><td>'+String(i+1)+'</td><td>'+esc(x.subject)+'</td><td>'+Number(x.score).toFixed(2)+' / 100</td></tr>').join('');
           const issued=new Date(c.issued_at).toLocaleDateString('ar-PS',{year:'numeric',month:'long',day:'numeric'});
           popup.document.open();
           popup.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اختبارات تجريبية لعام 2026 - توجيهي فلسطين</title>
@@ -2148,8 +2148,7 @@ async function renderStudentExams(main){
           .metric{min-width:190px;padding:8px 18px;border:1px solid #c9a24b;border-radius:9px;background:#fbf7e9}
           .metric small{display:block;color:#6d5a34;font-size:12px;margin-bottom:4px}
           .metric strong{font-size:23px;color:#9a742e}
-          .footer{display:flex;justify-content:space-between;align-items:end;margin:10px 8px 0;font-size:12px;text-align:center}
-          .footer img{width:82px;height:82px;object-fit:contain}
+          .footer{display:flex;justify-content:space-between;align-items:end;margin:18px 8px 0;font-size:12px;text-align:center;gap:20px}
           .seal{border:2px solid #b58b3b;border-radius:50%;width:76px;height:76px;display:flex;align-items:center;justify-content:center;color:#9a742e;font-weight:bold;font-size:12px;line-height:1.5}
           .signature{font-weight:bold;color:#172943;line-height:1.8}
           @media print{body{background:#fff}.print{display:none}.certificate{min-height:190mm;break-inside:avoid}}
@@ -2169,7 +2168,6 @@ async function renderStudentExams(main){
             </div>
             <div class="footer">
               <div class="signature">منصة توجيهي فلسطين<br>تاريخ الإصدار: ${issued}</div>
-              <div><img src="${qr}" alt="رمز التحقق"><div style="font-size:10px">امسح للتحقق من الشهادة</div></div>
               <div class="seal">ختم<br>المنصة</div>
             </div>
           </main></body></html>`);
