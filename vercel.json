@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/trial-exam-absences",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}
