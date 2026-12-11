@@ -6,9 +6,9 @@ module.exports=async(req,res)=>{
   if(req.method==='GET'){
    const code=String(req.query?.code||'').trim().toUpperCase();
    if(!/^[A-F0-9]{12}$/.test(code))return h.json(res,400,{valid:false,error:'رقم الشهادة غير صالح.'});
-   const rows=await h.db('trial_exam_certificates?certificate_code=eq.'+encodeURIComponent(code)+'&select=certificate_code,student_name,program_code,average,issued_at');
+   const rows=await h.db('trial_exam_certificates?certificate_code=eq.'+encodeURIComponent(code)+'&select=certificate_code,student_name,program_code,average,subject_scores,issued_at');
    const c=rows?.[0];if(!c)return h.json(res,404,{valid:false,error:'لم يتم العثور على شهادة بهذا الرقم.'});
-   return h.json(res,200,{valid:true,certificate:{code:c.certificate_code,name:c.student_name,program:c.program_code,average:Number(c.average),issued_at:c.issued_at}});
+   return h.json(res,200,{valid:true,certificate:{code:c.certificate_code,name:c.student_name,program:c.program_code,average:Number(c.average),subjects:c.subject_scores||[],issued_at:c.issued_at}});
   }
   if(req.method!=='POST')return h.json(res,405,{error:'Method not allowed'});
   const user=await h.studentFromRequest(req);if(!user?.id)return h.json(res,401,{error:'سجّل الدخول أولاً.'});
@@ -21,14 +21,16 @@ module.exports=async(req,res)=>{
   ]);
   const scores=new Map();for(const r of [...(results||[]),...(absences||[])])scores.set(r.exam_id,Number(r.score)||0);
   if(!exams.every(e=>scores.has(e.id)))return h.json(res,403,{error:'لم تكتمل نتائجك الستة بعد. انتظر تسجيل الغياب تلقائيًا إذا تغيبت عن امتحان.'});
-  const average=Math.round(exams.reduce((sum,e)=>sum+scores.get(e.id),0)/6*100)/100;
+  const subjects=exams.map(e=>({slot:Number(e.program_slot),subject:String(e.subject||e.title||'المادة'),score:scores.get(e.id)}));
+  const total=subjects.reduce((sum,x)=>sum+x.score,0);
+  const average=Math.round(total/6*100)/100;
   const profiles=await h.db('trial_exam_student_profiles?student_id=eq.'+encodeURIComponent(user.id)+'&select=full_name');
   const name=String(profiles?.[0]?.full_name||'').trim();
   if(!name)return h.json(res,403,{error:'أكمل تسجيل اسمك الرباعي من قائمة الامتحانات أولاً.'});
   const code=crypto.randomBytes(6).toString('hex').toUpperCase();
-  await h.db('trial_exam_certificates?on_conflict=student_id,program_code',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({student_id:user.id,student_name:name,student_email:user.email||'',program_code:'trial2026_1',average,certificate_code:code})});
-  const rows=await h.db('trial_exam_certificates?student_id=eq.'+encodeURIComponent(user.id)+'&program_code=eq.trial2026_1&select=certificate_code,student_name,average,issued_at');
+  await h.db('trial_exam_certificates?on_conflict=student_id,program_code',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({student_id:user.id,student_name:name,student_email:user.email||'',program_code:'trial2026_1',average,subject_scores:subjects,certificate_code:code})});
+  const rows=await h.db('trial_exam_certificates?student_id=eq.'+encodeURIComponent(user.id)+'&program_code=eq.trial2026_1&select=certificate_code,student_name,average,subject_scores,issued_at');
   const c=rows?.[0];if(!c)throw new Error('تعذر إصدار الشهادة. حاول مرة أخرى.');
-  return h.json(res,200,{certificate:{code:c.certificate_code,name:c.student_name,average:Number(c.average),issued_at:c.issued_at}});
+  return h.json(res,200,{certificate:{code:c.certificate_code,name:c.student_name,average:Number(c.average),subjects:c.subject_scores||[],issued_at:c.issued_at}});
  }catch(e){return h.json(res,500,{error:e.message||'تعذر إصدار الشهادة.'});}
 };
