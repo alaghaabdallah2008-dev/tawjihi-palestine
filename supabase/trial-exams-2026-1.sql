@@ -7,12 +7,16 @@ alter table public.exams
   add column if not exists opens_at timestamptz,
   add column if not exists closes_at timestamptz;
 
-do $$
+-- Retire the removed seventh and eighth subjects before tightening the slot constraint.
+update public.exams set is_published = false, program_code = null, program_slot = null
+where program_code = 'trial2026_1' and program_slot in (7, 8);
+
+do $
 begin
   alter table public.exams drop constraint if exists exams_program_slot_range;
   alter table public.exams add constraint exams_program_slot_range
     check (program_slot is null or program_slot between 1 and 6);
-end $$;
+end $;
 
 create unique index if not exists exams_trial_program_slot_unique
   on public.exams(program_code, program_slot)
@@ -49,9 +53,6 @@ create table if not exists public.trial_exam_certificates (
 );
 create index if not exists trial_exam_certificates_code_idx on public.trial_exam_certificates(certificate_code);
 alter table public.trial_exam_certificates enable row level security;
-
--- Hide the removed seventh and eighth subjects while preserving any historical records.
-update public.exams set is_published = false where program_code = 'trial2026_1' and program_slot in (7, 8);
 
 -- Enable Supabase's scheduler and HTTP client for automatic absence recording.
 create extension if not exists pg_cron;
