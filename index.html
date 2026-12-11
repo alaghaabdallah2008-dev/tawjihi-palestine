@@ -2211,6 +2211,7 @@ async function renderStudentExams(main){
     card.appendChild(timer);
 
     const form=inquiryEl('div');
+    const restoredAnswers=session.saved_answers||existingSession?.saved_answers||{};
     ex.questions.forEach((q,i)=>{
       const section=inquiryEl('div');section.style.cssText='padding:14px 0;border-bottom:1px solid rgba(201,162,75,.25);';
       const question=inquiryEl('strong',(i+1)+'. '+q.text);question.style.cssText='display:block;margin-bottom:10px;color:#e8c977;';
@@ -2218,17 +2219,21 @@ async function renderStudentExams(main){
       (q.options||[]).forEach((option,j)=>{
         const label=inquiryEl('label');label.style.cssText='display:flex;align-items:center;gap:9px;padding:9px 0;cursor:pointer;';
         const radio=document.createElement('input');radio.type='radio';radio.name='exam-q-'+i;radio.value=j;
+        radio.checked=Number(restoredAnswers[i])===j;
         radio.style.cssText='width:18px;height:18px;accent-color:#c9a24b;flex:0 0 auto;';
         label.append(radio,document.createTextNode(option));section.appendChild(label);
       });
       form.appendChild(section);
     });
     card.appendChild(form);
+    const saveIndicator=inquiryEl('div','يتم حفظ إجاباتك تلقائياً');saveIndicator.style.cssText='font-size:12px;color:#bdc6d4;margin-top:8px;text-align:center;';card.appendChild(saveIndicator);
     const submit=inquiryButton('تسليم الاختبار',()=>send(false));
     submit.style.cssText+='display:block;width:100%;margin-top:18px;';
     card.appendChild(submit);
 
-    let sending=false, finished=false, interval=null, retryTimeout=null;
+    let sending=false, finished=false, interval=null, retryTimeout=null, saveTimer=null;
+    let saveChain=Promise.resolve();
+    let lastSavedSnapshot=JSON.stringify(restoredAnswers||{});
     function readAnswers(){
       const answers={};
       ex.questions.forEach((q,i)=>{
@@ -2237,6 +2242,24 @@ async function renderStudentExams(main){
       });
       return answers;
     }
+    function persistDraft(){
+      const answers=readAnswers(),snapshot=JSON.stringify(answers);
+      if(snapshot===lastSavedSnapshot)return saveChain;
+      saveIndicator.textContent='جارٍ حفظ الإجابات...';
+      saveChain=saveChain.catch(()=>{}).then(async()=>{
+        await examStudentCall('POST',{action:'save',exam_id:ex.id,answers});
+        lastSavedSnapshot=snapshot;
+        saveIndicator.textContent='تم حفظ الإجابات تلقائياً';
+      });
+      return saveChain;
+    }
+    function scheduleDraftSave(){
+      if(finished||sending)return;
+      if(saveTimer)clearTimeout(saveTimer);
+      saveIndicator.textContent='سيتم حفظ التغييرات تلقائياً...';
+      saveTimer=setTimeout(()=>{saveTimer=null;persistDraft().catch(()=>{saveIndicator.textContent='تعذر الحفظ مؤقتاً؛ ستتم المحاولة مجدداً.';});},450);
+    }
+    form.addEventListener('change',scheduleDraftSave);
     function updateTimer(){
       if(finished)return;
       const seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
@@ -2261,8 +2284,10 @@ async function renderStudentExams(main){
       submit.disabled=true;
       submit.textContent=automatic?'جارٍ التسليم تلقائيًا...':'جارٍ تسليم الاختبار...';
       timerLabel.textContent=automatic?'انتهى الوقت — جارٍ تسليم الاختبار':'يتم حفظ إجاباتك';
+      if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
       const answers=readAnswers();
       try{
+        try{await persistDraft();}catch(_){}
         const result=await examStudentCall('POST',{exam_id:ex.id,answers});
         finished=true;
         if(interval)clearInterval(interval);
