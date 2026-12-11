@@ -1847,10 +1847,10 @@ function examInput(placeholder,value='',type='text'){
   return el;
 }
 function examLabel(text){const l=inquiryEl('label',text);l.style.cssText='display:block;color:#e8c977;font-weight:700;margin-top:8px;';return l;}
-function renderAdminExams(main,password){
-  const title=inquiryEl('div','إدارة الاختبارات','page-title');main.appendChild(title);
+function renderAdminExams(main,password,programOnly=false){
+  const title=inquiryEl('div',programOnly?'إنشاء الاختبارات التجريبية 2026 (1)':'إدارة الاختبارات','page-title');main.appendChild(title);
   const status=inquiryEl('div');main.appendChild(status);
-  const create=inquiryButton('＋ إنشاء اختبار جديد',()=>showForm());
+  const create=inquiryButton(programOnly?'＋ إعداد امتحان من الامتحانات السبعة':'＋ إنشاء اختبار جديد',()=>showForm());
   create.style.cssText+='display:block;width:100%;max-width:850px;margin:0 auto 14px;';
   main.appendChild(create);
   const list=inquiryEl('div');main.appendChild(list);
@@ -1858,8 +1858,9 @@ function renderAdminExams(main,password){
     list.textContent='جارٍ تحميل الاختبارات...';
     try{
       const data=await examAdminCall(password,'list');list.replaceChildren();
-      if(!data.exams?.length){list.appendChild(inquiryEl('div','لا توجد اختبارات حتى الآن.','placeholder'));return;}
-      data.exams.forEach(ex=>{
+      const visibleExams=(data.exams||[]).filter(ex=>programOnly?ex.program_code==='trial2026_1':!ex.program_code);
+      if(!visibleExams.length){list.appendChild(inquiryEl('div',programOnly?'لم يتم إعداد امتحانات البرنامج بعد.':'لا توجد اختبارات حتى الآن.','placeholder'));return;}
+      visibleExams.forEach(ex=>{
         const card=examPanelCard();
         const head=inquiryEl('strong',ex.title);head.style.cssText='display:block;color:#e8c977;font-size:18px;margin-bottom:8px;';
         const meta=inquiryEl('div',(ex.branch||'')+' • '+(ex.subject||'')+' • '+ex.duration_minutes+' دقيقة');meta.style.cssText='font-size:13px;color:#b9c2d0;margin-bottom:12px;';
@@ -1877,11 +1878,15 @@ function renderAdminExams(main,password){
   function showForm(ex=null){
     const form=examPanelCard();form.style.margin='12px auto 20px';
     form.appendChild(inquiryEl('h3',ex?'تعديل الاختبار':'إنشاء اختبار')); 
-    const titleInput=examInput('عنوان الاختبار',ex?.title||'');
+    const titleInput=examInput('عنوان الاختبار',ex?.title||(programOnly?'الامتحان التجريبي 2026 - '+((data.exams||[]).filter(x=>x.program_code==='trial2026_1').length+1):''));
     const branchInput=examInput('الفرع (علمي / أدبي / ...)',ex?.branch||'');
     const subjectInput=examInput('المادة',ex?.subject||'');
     const durationInput=examInput('المدة بالدقائق',ex?.duration_minutes||30,'number');
-    [ ['عنوان الاختبار',titleInput],['الفرع',branchInput],['المادة',subjectInput],['مدة الاختبار بالدقائق',durationInput] ].forEach(([t,e])=>{form.appendChild(examLabel(t));form.appendChild(e);});
+    const slotInput=examInput('رقم الامتحان من 1 إلى 7',ex?.program_slot||((data.exams||[]).filter(x=>x.program_code==='trial2026_1').length+1),'number');
+    const openInput=examInput('موعد فتح الامتحان',ex?.opens_at?(()=>{const d=new Date(ex.opens_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
+    const closeInput=examInput('موعد إغلاق الامتحان',ex?.closes_at?(()=>{const d=new Date(ex.closes_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
+    openInput.style.direction=closeInput.style.direction='ltr';openInput.style.colorScheme=closeInput.style.colorScheme='dark';
+    [ ...(programOnly?[['رقم الامتحان',slotInput],['موعد الفتح',openInput],['موعد الإغلاق',closeInput]]:[]), ['عنوان الاختبار',titleInput],['الفرع',branchInput],['المادة',subjectInput],['مدة الاختبار بالدقائق',durationInput] ].forEach(([t,e])=>{form.appendChild(examLabel(t));form.appendChild(e);});
     const qWrap=inquiryEl('div');qWrap.style.marginTop='12px';
     const questions=(ex?.questions||[]).map(q=>({text:q.text,options:[...q.options],correct:Number(q.correct)}));
     function drawQuestions(){
@@ -1923,7 +1928,7 @@ function renderAdminExams(main,password){
     const save=inquiryButton('حفظ الاختبار',async()=>{
       try{
         save.disabled=true;
-        const payload={id:ex?.id,title:titleInput.value,branch:branchInput.value,subject:subjectInput.value,duration_minutes:Number(durationInput.value),questions};
+        const payload={id:ex?.id,title:titleInput.value,branch:branchInput.value,subject:subjectInput.value,duration_minutes:Number(durationInput.value),questions,...(programOnly?{program_code:'trial2026_1',program_slot:Number(slotInput.value),opens_at:openInput.value?new Date(openInput.value).toISOString():null,closes_at:closeInput.value?new Date(closeInput.value).toISOString():null}:{})};
         const saved=await examAdminCall(password,'save',payload);
         if(mode.value==='scheduled'&&!release.value)throw new Error('حدد موعد صدور النتائج أولاً.');
         const releaseDate=release.value?new Date(release.value):null;
@@ -2136,6 +2141,7 @@ if(node.type === 'admin-dashboard'){
   makeAction('👨‍🎓','الطلاب المسجلون',()=>{stack.push({type:'admin-students',label:'الطلاب المسجلون',users:node.users||[]});render();});
   makeAction('📚','إدارة الملفات والملازم',()=>{stack.push({type:'admin-study-files',label:'إدارة الملفات والملازم',adminPassword:node.adminPassword});render();});
   makeAction('📝','إدارة الاختبارات',()=>{stack.push({type:'admin-exams',label:'إدارة الاختبارات',adminPassword:node.adminPassword});render();});
+  makeAction('🏆','إنشاء الاختبارات التجريبية 2026 (1)',()=>{stack.push({type:'admin-trial-exams',label:'إنشاء الاختبارات التجريبية 2026 (1)',adminPassword:node.adminPassword});render();});
   makeAction('🔐','إدارة كلمات مرور المشرفين',()=>{stack.push({type:'admin-passwords-entry',label:'إدارة كلمات مرور المشرفين'});render();});
   main.appendChild(actionBar);
   return;
@@ -2321,6 +2327,7 @@ if(node.type === 'admin-inquiries'){
 if(node.type === 'admin-exams'){renderAdminExams(main,node.adminPassword);return;}
 if(node.type === 'admin-exam-results'){renderAdminExamResults(main,node);return;}
 if(node.type === 'exams-entry'){renderStudentExams(main);return;}
+if(node.type === 'admin-trial-exams'){renderAdminExams(main,node.adminPassword,true);return;}
 if(node.type === 'admin-data-entry'){
   const title = document.createElement('div');
   title.className = 'page-title';
