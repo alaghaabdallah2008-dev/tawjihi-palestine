@@ -40,6 +40,8 @@ module.exports = async (req,res) => {
       const exam=exams?.[0];
       if (!exam) return h.json(res,404,{error:'الاختبار غير متاح حالياً.'});
       if(exam.program_code==='trial2026_1'){
+        const qs=Array.isArray(exam.questions)?exam.questions:[];
+        if(qs.length!==40||qs.some(q=>!String(q?.text||'').trim()||!Array.isArray(q.options)||q.options.length!==4||q.options.some(x=>!String(x||'').trim())||!Number.isInteger(q.correct)||q.correct<0||q.correct>3))return h.json(res,409,{error:'هذا الامتحان غير مكتمل الإعداد. يرجى مراجعة إدارة المنصة.'});
         const profile=await h.db('trial_exam_student_profiles?student_id=eq.'+encodeURIComponent(user.id)+'&select=full_name');
         if(!profile?.[0]?.full_name)return h.json(res,403,{error:'أكمل تسجيل اسمك الرباعي أولاً من قائمة الامتحانات.'});
       }
@@ -81,8 +83,9 @@ module.exports = async (req,res) => {
       questions.forEach((q,i)=>{if(Number(answers[i])===Number(q.correct)) correct++;});
       const score=questions.length?Math.round(correct/questions.length*10000)/100:0;
       const name=user.user_metadata?.full_name||user.user_metadata?.name||'طالب';
-      const rows=await h.db('exam_results?select=id,score,total_questions,correct_count,submitted_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({exam_id:examId,student_id:user.id,student_name:name,student_email:user.email||'',answers,score,total_questions:questions.length,correct_count:correct})});
-      const submittedAt=rows?.[0]?.submitted_at||new Date().toISOString();
+      const rows=await h.db('exam_results?on_conflict=exam_id,student_id&select=id,score,total_questions,correct_count,submitted_at',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({exam_id:examId,student_id:user.id,student_name:name,student_email:user.email||'',answers,score,total_questions:questions.length,correct_count:correct})});
+      if(!rows?.length)return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار أو تم اعتماد محاولتك تلقائياً.'});
+      const submittedAt=rows[0].submitted_at||new Date().toISOString();
       const startedAt=sessions[0].started_at;
       const durationSeconds=Math.max(0,Math.floor((new Date(submittedAt).getTime()-new Date(startedAt).getTime())/1000));
       const released=exam.results_released || exam.result_mode==='immediate' || (exam.result_mode==='scheduled' && exam.results_release_at && new Date(exam.results_release_at)<=new Date());
