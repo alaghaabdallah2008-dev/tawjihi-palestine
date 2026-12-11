@@ -16,9 +16,11 @@ module.exports = async (req,res) => {
       const subject=String(body.subject||'').trim();
       const duration=Math.max(1,Math.min(600,Number(body.duration_minutes)||30));
       const questions=Array.isArray(body.questions)?body.questions:[];
-      if (!title || !questions.length) return h.json(res,400,{error:'أدخل عنوان الاختبار وأضف سؤالاً واحداً على الأقل.'});
-      if (questions.some(q=>!q.text || !Array.isArray(q.options) || q.options.length!==4 || !Number.isInteger(q.correct) || q.correct<0 || q.correct>3 || q.options.some(x=>!String(x||'').trim()))) return h.json(res,400,{error:'تأكد من أن لكل سؤال أربعة خيارات وإجابة صحيحة.'});
+      if (!title) return h.json(res,400,{error:'أدخل عنوان الاختبار.'});
       const programCode=String(body.program_code||'').trim();
+      if (!questions.length) return h.json(res,400,{error:'أضف أسئلة الاختبار قبل الحفظ.'});
+      if (programCode==='trial2026_1' && questions.length!==40) return h.json(res,400,{error:'يجب أن يحتوي كل امتحان من البرنامج التجريبي 2026 (1) على 40 سؤالاً بالضبط.'});
+      if (questions.some(q=>!String(q?.text||'').trim() || !Array.isArray(q.options) || q.options.length!==4 || !Number.isInteger(q.correct) || q.correct<0 || q.correct>3 || q.options.some(x=>!String(x||'').trim()))) return h.json(res,400,{error:'تأكد من أن لكل سؤال نصاً وأربعة خيارات مكتملة وإجابة صحيحة محددة.'});
       const programSlot=programCode==='trial2026_1'?Number(body.program_slot):null;
       const opensAt=body.opens_at?new Date(body.opens_at):null;
       const closesAt=body.closes_at?new Date(body.closes_at):null;
@@ -36,8 +38,13 @@ module.exports = async (req,res) => {
     }
     if (action==='publish' || action==='release') {
       const id=encodeURIComponent(String(body.id||''));
-      const current=await h.db('exams?id=eq.'+id+'&select=program_code,opens_at,closes_at');
-      if(action==='publish' && body.value && current?.[0]?.program_code==='trial2026_1' && (!current[0].opens_at || !current[0].closes_at || new Date(current[0].closes_at)<=new Date(current[0].opens_at))) return h.json(res,400,{error:'يجب تحديد موعد فتح وإغلاق صالح قبل نشر الامتحان.'});
+      const current=await h.db('exams?id=eq.'+id+'&select=program_code,opens_at,closes_at,questions');
+      if(action==='publish' && body.value && current?.[0]?.program_code==='trial2026_1') {
+        const qs=Array.isArray(current[0].questions)?current[0].questions:[];
+        if(qs.length!==40) return h.json(res,400,{error:'لا يمكن نشر امتحان البرنامج التجريبي قبل اكتمال 40 سؤالاً بالضبط.'});
+        if(qs.some(q=>!String(q?.text||'').trim()||!Array.isArray(q.options)||q.options.length!==4||q.options.some(x=>!String(x||'').trim())||!Number.isInteger(q.correct)||q.correct<0||q.correct>3)) return h.json(res,400,{error:'لا يمكن نشر الامتحان: راجع نصوص الأسئلة والخيارات والإجابات الصحيحة.'});
+        if(!current[0].opens_at || !current[0].closes_at || new Date(current[0].closes_at)<=new Date(current[0].opens_at)) return h.json(res,400,{error:'يجب تحديد موعد فتح وإغلاق صالح قبل نشر الامتحان.'});
+      }
       const patch=action==='publish'?{is_published:!!body.value,updated_at:new Date().toISOString()}:{result_mode:body.mode||'manual',results_release_at:body.release_at||null,results_released:!!body.released,updated_at:new Date().toISOString()};
       if (action==='release' && !['immediate','scheduled','manual'].includes(patch.result_mode)) return h.json(res,400,{error:'طريقة نشر النتائج غير صحيحة.'});
       if (action==='release' && patch.result_mode==='scheduled' && (!patch.results_release_at || !Number.isFinite(Date.parse(patch.results_release_at)))) return h.json(res,400,{error:'أدخل تاريخ ووقتًا صحيحين لصدور النتائج.'});
