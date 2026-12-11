@@ -23,7 +23,7 @@ module.exports = async (req,res) => {
       const opensAt=body.opens_at?new Date(body.opens_at):null;
       const closesAt=body.closes_at?new Date(body.closes_at):null;
       if(programCode && programCode!=='trial2026_1') return h.json(res,400,{error:'رمز البرنامج غير صالح.'});
-      if(programCode==='trial2026_1' && (!Number.isInteger(programSlot)||programSlot<1||programSlot>8||!opensAt||!closesAt||!Number.isFinite(opensAt.getTime())||!Number.isFinite(closesAt.getTime())||closesAt<=opensAt)) return h.json(res,400,{error:'حدد رقم الامتحان من 1 إلى 8 وموعد فتح وإغلاق صحيحين.'});
+      if(programCode==='trial2026_1' && (!Number.isInteger(programSlot)||programSlot<1||programSlot>6||!opensAt||!closesAt||!Number.isFinite(opensAt.getTime())||!Number.isFinite(closesAt.getTime())||closesAt<=opensAt)) return h.json(res,400,{error:'حدد رقم الامتحان من 1 إلى 6 وموعد فتح وإغلاق صحيحين.'});
       const row={title,branch,subject,duration_minutes:duration,questions:questions.map(q=>({text:String(q.text).slice(0,2000),options:q.options.map(x=>String(x).slice(0,500)),correct:q.correct})),...(programCode?{program_code:programCode,program_slot:programSlot,opens_at:opensAt.toISOString(),closes_at:closesAt.toISOString()}:{program_code:null,program_slot:null,opens_at:null,closes_at:null}),updated_at:new Date().toISOString()};
       let result;
       if (id) result=await h.db('exams?id=eq.'+encodeURIComponent(id)+'&select=*',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(row)});
@@ -45,7 +45,7 @@ module.exports = async (req,res) => {
       return h.json(res,200,{ok:true});
     }
     if (action==='program-results') {
-      const exams=await h.db("exams?program_code=eq.trial2026_1&select=id,title,program_slot,opens_at,closes_at,is_published,result_mode,results_release_at,results_released&order=program_slot.asc");
+      const exams=await h.db("exams?program_code=eq.trial2026_1&select=id,title,program_slot,opens_at,closes_at,is_published,result_mode,results_release_at,results_released&program_slot=lte.6&order=program_slot.asc");
       const byStudent=new Map();
       for(const e of exams||[]){
         const [rows,absences]=await Promise.all([
@@ -58,12 +58,12 @@ module.exports = async (req,res) => {
         }
       }
       const now=Date.now();
-      const allClosed=(exams||[]).length===8&&(exams||[]).every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
-      const allReleased=(exams||[]).length===8&&(exams||[]).every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=now));
+      const allClosed=(exams||[]).length===6&&(exams||[]).every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
+      const allReleased=(exams||[]).length===6&&(exams||[]).every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=now));
       const students=[...byStudent.values()].map(s=>{
         const count=Object.keys(s.scores).length;
-        const total=(exams||[]).length===8?Array.from({length:8},(_,i)=>s.scores[i+1]).filter(v=>v!==undefined).length:count;
-        const average=allClosed&&allReleased&&total===8?Math.round(Array.from({length:8},(_,i)=>Number(s.scores[i+1]||0)).reduce((a,b)=>a+b,0)/8*100)/100:null;
+        const total=(exams||[]).length===6?Array.from({length:6},(_,i)=>s.scores[i+1]).filter(v=>v!==undefined).length:count;
+        const average=allClosed&&allReleased&&total===6?Math.round(Array.from({length:6},(_,i)=>Number(s.scores[i+1]||0)).reduce((a,b)=>a+b,0)/6*100)/100:null;
         return {...s,completed_count:count,average,certificate_ready:average!==null};
       }).sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar'));
       return h.json(res,200,{exams:exams||[],students,all_closed:allClosed,all_released:allReleased});
