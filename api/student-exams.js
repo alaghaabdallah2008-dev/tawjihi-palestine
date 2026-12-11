@@ -5,7 +5,7 @@ module.exports = async (req,res) => {
     if (!user?.id) return h.json(res,401,{error:'سجّل الدخول أولاً.'});
     if (req.method==='GET') {
       const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released,program_code,program_slot,opens_at,closes_at&order=created_at.desc');
-      const safe=(exams||[]).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released,program_code:e.program_code||null,program_slot:e.program_slot||null,opens_at:e.opens_at||null,closes_at:e.closes_at||null}));
+      const safe=(exams||[]).filter(e=>e.program_code!=='trial2026_1'||Number(e.program_slot)<=6).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released,program_code:e.program_code||null,program_slot:e.program_slot||null,opens_at:e.opens_at||null,closes_at:e.closes_at||null}));
       const done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
       const absences=await h.db('trial_exam_absences?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,closed_at');
       const sessions=await h.db('exam_sessions?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,started_at');
@@ -24,8 +24,8 @@ module.exports = async (req,res) => {
         if (released) visibleResults[e.id]=r;
       }
       const programExams=(exams||[]).filter(e=>e.program_code==='trial2026_1');
-      const programClosed=programExams.length===8&&programExams.every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
-      const programReleased=programExams.length===8&&programExams.every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=Date.now()));
+      const programClosed=programExams.length===6&&programExams.every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
+      const programReleased=programExams.length===6&&programExams.every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=Date.now()));
       const programComplete=programClosed&&programReleased&&programExams.every(e=>byId[e.id]);
       return h.json(res,200,{exams:safe,submitted:allDone.map(x=>x.exam_id),sessions:sessions||[],results:visibleResults,attempts,certificate_ready:programComplete});
     }
