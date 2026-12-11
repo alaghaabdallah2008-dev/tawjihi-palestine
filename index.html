@@ -2023,7 +2023,45 @@ function renderAdminExamResults(main,node){
   }
   load();
 }
+async function examStudentProfileCall(method='GET',body=null){
+  const headers=await inquirySessionHeaders();
+  if(body)headers['Content-Type']='application/json';
+  return inquiryApi('/api/trial-student-profile',{method,headers,...(body?{body:JSON.stringify(body)}:{})});
+}
 async function renderStudentExams(main){
+  try{
+    const profileData=await examStudentProfileCall('GET');
+    if(!profileData.profile?.full_name){
+      main.replaceChildren();
+      const gateTitle=inquiryEl('div','تسجيل الاسم الرباعي','page-title');
+      const gateCard=examPanelCard();
+      gateCard.appendChild(inquiryEl('h3','أدخل اسمك الرباعي لإكمال الدخول إلى الامتحانات'));
+      gateCard.appendChild(inquiryEl('p','سيُستخدم الاسم كما تكتبه هنا في شهادة الاختبارات التجريبية 2026. يُحفظ مرة واحدة ويرتبط بحسابك.'));
+      const nameInput=document.createElement('input');
+      nameInput.type='text';nameInput.autocomplete='name';nameInput.maxLength=160;
+      nameInput.placeholder='مثال: محمد أحمد علي حسن';
+      nameInput.style.cssText='width:100%;box-sizing:border-box;padding:13px;border:1px solid #c9a24b;border-radius:10px;background:#fff;color:#172943;font:inherit;margin:10px 0;text-align:right;';
+      const hint=inquiryEl('div','اكتب أربعة أسماء مفصولة بمسافات.');hint.style.cssText='font-size:13px;color:#bdc6d4;margin-bottom:10px;';
+      const saveStatus=inquiryEl('div');
+      const saveButton=inquiryButton('حفظ الاسم ومتابعة',async()=>{
+        saveButton.disabled=true;saveButton.textContent='جارٍ حفظ الاسم...';
+        try{
+          const saved=await examStudentProfileCall('POST',{full_name:nameInput.value});
+          if(!saved.profile?.full_name)throw new Error('لم يتم حفظ الاسم. حاول مرة أخرى.');
+          await renderStudentExams(main);
+        }catch(e){inquiryStatus(saveStatus,e.message,true);saveButton.disabled=false;saveButton.textContent='حفظ الاسم ومتابعة';}
+      });
+      saveButton.style.cssText+='width:100%;margin-top:8px;';
+      gateCard.append(nameInput,hint,saveButton,saveStatus);
+      main.append(gateTitle,gateCard);
+      return;
+    }
+  }catch(e){
+    main.replaceChildren();
+    const gateTitle=inquiryEl('div','الامتحانات القائمة الآن','page-title');
+    const gateStatus=inquiryEl('div');inquiryStatus(gateStatus,e.message,true);
+    main.append(gateTitle,gateStatus);return;
+  }
   const title=inquiryEl('div','الامتحانات القائمة الآن','page-title');main.appendChild(title);
   const status=inquiryEl('div');main.appendChild(status);
   const list=inquiryEl('div');main.appendChild(list);
