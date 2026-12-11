@@ -52,7 +52,7 @@ module.exports = async (req,res) => {
       return h.json(res,200,{ok:true});
     }
     if (action==='program-results') {
-      const exams=await h.db("exams?program_code=eq.trial2026_1&select=id,title,program_slot,opens_at,closes_at,is_published,result_mode,results_release_at,results_released&program_slot=lte.6&order=program_slot.asc");
+      const exams=await h.db("exams?program_code=eq.trial2026_1&select=id,title,questions,program_slot,opens_at,closes_at,is_published,result_mode,results_release_at,results_released&program_slot=lte.6&order=program_slot.asc");
       const byStudent=new Map();
       for(const e of exams||[]){
         const [rows,absences]=await Promise.all([
@@ -65,8 +65,9 @@ module.exports = async (req,res) => {
         }
       }
       const now=Date.now();
-      const allClosed=(exams||[]).length===6&&(exams||[]).every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
-      const allReleased=(exams||[]).length===6&&(exams||[]).every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=now));
+      const validProgram=(exams||[]).length===6&&new Set((exams||[]).map(e=>Number(e.program_slot))).size===6&&(exams||[]).every(e=>Number(e.program_slot)>=1&&Number(e.program_slot)<=6&&Array.isArray(e.questions)&&e.questions.length===40);
+      const allClosed=validProgram&&(exams||[]).every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
+      const allReleased=validProgram&&(exams||[]).every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=now));
       const students=[...byStudent.values()].map(s=>{
         const count=Object.keys(s.scores).length;
         const total=(exams||[]).length===6?Array.from({length:6},(_,i)=>s.scores[i+1]).filter(v=>v!==undefined).length:count;
