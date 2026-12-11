@@ -16,9 +16,11 @@ module.exports=async(req,res)=>{
   const now=Date.now();
   const slots=(exams||[]).map(e=>Number(e.program_slot));
   if((exams||[]).length!==6||new Set(slots).size!==6||!exams.every(e=>Number(e.program_slot)>=1&&Number(e.program_slot)<=6&&Array.isArray(e.questions)&&e.questions.length===40&&e.closes_at&&Date.parse(e.closes_at)<=now&&released(e,now)))return h.json(res,403,{error:'تصدر الشهادة بعد إغلاق الامتحانات الستة وإعلان نتائجها جميعًا، على أن يحتوي كل امتحان على 40 سؤالاً.'});
+  const examIds=exams.map(e=>e.id);
+  const examFilter='in.('+examIds.map(id=>encodeURIComponent(id)).join(',')+')';
   const [results,absences]=await Promise.all([
-   h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions'),
-   h.db('trial_exam_absences?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions')
+   h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&exam_id='+examFilter+'&select=exam_id,score,total_questions'),
+   h.db('trial_exam_absences?student_id=eq.'+encodeURIComponent(user.id)+'&exam_id='+examFilter+'&select=exam_id,score,total_questions')
   ]);
   const records=[...(results||[]),...(absences||[])];
   const scores=new Map();for(const r of records){if(Number(r.total_questions)!==40)return h.json(res,409,{error:'تعذر إصدار الشهادة لأن إحدى نتائج البرنامج لا تتضمن 40 سؤالاً معتمداً.'});scores.set(r.exam_id,Number(r.score)||0);}
