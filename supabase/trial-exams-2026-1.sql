@@ -11,7 +11,7 @@ alter table public.exams
 update public.exams set is_published = false, program_code = 'retired_trial2026_1', program_slot = null
 where program_code = 'trial2026_1' and program_slot in (7, 8);
 
-do $
+do $$
 begin
   alter table public.exams drop constraint if exists exams_program_slot_range;
   alter table public.exams add constraint exams_program_slot_range
