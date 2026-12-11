@@ -32,7 +32,7 @@ module.exports=async(req,res)=>{
       const submitted=new Set((existing||[]).map(r=>r.student_id));
       const absentRows=await h.db('trial_exam_absences?exam_id=eq.'+encodeURIComponent(exam.id)+'&select=student_id');
       const recorded=new Set((absentRows||[]).map(r=>r.student_id));
-      const rows=activeUsers.filter(u=>!submitted.has(u.id)&&!recorded.has(u.id)&&(!u.created_at||Date.parse(u.created_at)<=Date.parse(exam.closes_at))).map(u=>({
+      const rows=activeUsers.filter(u=>!submitted.has(u.id)&&!recorded.has(u.id)).map(u=>({
         exam_id:exam.id,student_id:u.id,
         student_name:u.user_metadata?.full_name||u.user_metadata?.name||u.email||'طالب',
         student_email:u.email||'',score:0,total_questions:(exam.questions||[]).length,
