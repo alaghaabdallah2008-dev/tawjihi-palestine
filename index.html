@@ -2307,8 +2307,8 @@ async function renderStudentExams(main){
         retryTimeout=setTimeout(()=>send(true),3000);
       }
     }
-    updateTimer();
     interval=setInterval(updateTimer,250);
+    updateTimer();
     document.addEventListener('visibilitychange',updateTimer);
     window.addEventListener('focus',updateTimer,{once:false});
   }
