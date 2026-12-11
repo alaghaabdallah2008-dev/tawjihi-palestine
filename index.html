@@ -2029,6 +2029,10 @@ async function examStudentProfileCall(method='GET',body=null){
   return inquiryApi('/api/trial-student-profile',{method,headers,...(body?{body:JSON.stringify(body)}:{})});
 }
 async function renderStudentExams(main){
+  main.replaceChildren();
+  const loadingTitle=inquiryEl('div','الامتحانات القائمة الآن','page-title');
+  const loadingMessage=inquiryEl('div','جارٍ تحميل الامتحانات وبياناتك...','placeholder');
+  main.append(loadingTitle,loadingMessage);
   let data;
   try{
     data=await examStudentCall('GET');
@@ -2063,6 +2067,7 @@ async function renderStudentExams(main){
     const gateStatus=inquiryEl('div');inquiryStatus(gateStatus,e.message,true);
     main.append(gateTitle,gateStatus);return;
   }
+  main.replaceChildren();
   const title=inquiryEl('div','الامتحانات القائمة الآن','page-title');main.appendChild(title);
   const status=inquiryEl('div');main.appendChild(status);
   const list=inquiryEl('div');main.appendChild(list);
