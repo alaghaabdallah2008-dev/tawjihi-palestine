@@ -4,8 +4,8 @@ module.exports = async (req,res) => {
     const user=await h.studentFromRequest(req);
     if (!user?.id) return h.json(res,401,{error:'سجّل الدخول أولاً.'});
     if (req.method==='GET') {
-      const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released&order=created_at.desc');
-      const safe=(exams||[]).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released}));
+      const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released,program_code,program_slot,opens_at,closes_at&order=created_at.desc');
+      const safe=(exams||[]).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released,program_code:e.program_code||null,program_slot:e.program_slot||null,opens_at:e.opens_at||null,closes_at:e.closes_at||null}));
       const done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
       const sessions=await h.db('exam_sessions?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,started_at');
       const byId=Object.fromEntries((done||[]).map(x=>[x.exam_id,x]));
@@ -27,6 +27,10 @@ module.exports = async (req,res) => {
       const exams=await h.db('exams?id=eq.'+encodeURIComponent(examId)+'&is_published=eq.true&select=*');
       const exam=exams?.[0];
       if (!exam) return h.json(res,404,{error:'الاختبار غير متاح حالياً.'});
+      if(exam.program_code==='trial2026_1'){
+        const now=Date.now(),opens=Date.parse(exam.opens_at||''),closes=Date.parse(exam.closes_at||'');
+        if(!Number.isFinite(opens)||!Number.isFinite(closes)||now<opens||now>=closes) return h.json(res,403,{error:now<opens?'لم يحن موعد فتح هذا الامتحان بعد.':'انتهى موعد الامتحان وتم إغلاقه.'});
+      }
       if (body.action==='start') {
         const prior=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
         if (prior?.length) return h.json(res,200,{started_at:prior[0].started_at});
