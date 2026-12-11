@@ -1862,56 +1862,19 @@ function examInput(placeholder,value='',type='text'){
   return el;
 }
 function examLabel(text){const l=inquiryEl('label',text);l.style.cssText='display:block;color:#e8c977;font-weight:700;margin-top:8px;';return l;}
-const TRIAL_SUBJECTS=['اللغة العربية','الفيزياء','الكيمياء','الأحياء','الرياضيات','اللغة الإنجليزية'];
-function renderAdminExams(main,password,programOnly=false){
-  const title=inquiryEl('div',programOnly?'إنشاء الاختبارات التجريبية 2026 (1)':'إدارة الاختبارات','page-title');main.appendChild(title);
+function renderAdminExams(main,password){
+  const title=inquiryEl('div','إدارة الاختبارات','page-title');main.appendChild(title);
   const status=inquiryEl('div');main.appendChild(status);
-  const create=inquiryButton(programOnly?'＋ إعداد امتحان من الامتحانات الستة':'＋ إنشاء اختبار جديد',()=>showForm());
+  const create=inquiryButton('＋ إنشاء اختبار جديد',()=>showForm());
   create.style.cssText+='display:block;width:100%;max-width:850px;margin:0 auto 14px;';
   main.appendChild(create);
   const list=inquiryEl('div');main.appendChild(list);
-  const resultsButton=inquiryButton('📊 عرض نتائج الطلاب والمعدل النهائي',async()=>{
-    main.replaceChildren();
-    const back=inquiryButton('← العودة إلى قائمة الاختبارات',()=>renderAdminExams(main,password,programOnly));
-    back.style.cssText+='margin-bottom:12px;';
-    main.appendChild(back);
-    main.appendChild(inquiryEl('div','الطلاب الذين قدموا ومعدلهم النهائي','page-title'));
-    const resultsPanel=inquiryEl('div');main.appendChild(resultsPanel);
-    resultsPanel.textContent='جارٍ تحميل النتائج...';
-    try{
-      const data=await examAdminCall(password,'program-results');
-      resultsPanel.replaceChildren();
-      const summary=inquiryEl('div',`الامتحانات المغلقة: ${data.all_closed?'نعم':'لا'} • النتائج معلنة: ${data.all_released?'نعم':'لا'} • الطلاب أصحاب النتائج: ${data.students.length}`);
-      summary.style.cssText='margin:12px 0;padding:12px;border:1px solid #c9a24b;border-radius:10px;';
-      resultsPanel.appendChild(summary);
-      const table=document.createElement('div');table.style.cssText='overflow:auto;';
-      const t=document.createElement('table');t.style.cssText='width:100%;border-collapse:collapse;min-width:850px;font-size:13px;';
-      const header=document.createElement('tr');
-      const programExams=[...(data.exams||[])].sort((a,b)=>Number(a.program_slot)-Number(b.program_slot));
-      const labels=['اسم الطالب','البريد الإلكتروني',...TRIAL_SUBJECTS,'المعدل'];
-      labels.forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:9px;border:1px solid #c9a24b;background:#172943;color:#e8c977;';header.appendChild(th);});
-      t.appendChild(header);
-      data.students.forEach(student=>{
-        const tr=document.createElement('tr');
-        const values=[student.name,student.email,...Array.from({length:6},(_,i)=>student.scores[i+1]===undefined?'—':Number(student.scores[i+1]).toFixed(2)+'%'),student.average===null?'بانتظار اكتمال البرنامج':Number(student.average).toFixed(2)+'%'];
-        values.forEach(value=>{const td=document.createElement('td');td.textContent=String(value);td.style.cssText='padding:8px;border:1px solid rgba(201,162,75,.45);text-align:center;';tr.appendChild(td);});
-        t.appendChild(tr);
-      });
-      table.appendChild(t);resultsPanel.appendChild(table);
-      if(!data.students.length)resultsPanel.appendChild(inquiryEl('div','لا توجد نتائج مسجلة حتى الآن.'));
-    }catch(e){resultsPanel.textContent=e.message;}
-    finally{resultsButton.disabled=false;}
-  });
-  resultsButton.style.cssText+='width:100%;margin:14px 0;';
-  main.insertBefore(resultsButton,list);
-  let programExams=[];
   async function load(){
     list.textContent='جارٍ تحميل الاختبارات...';
     try{
       const data=await examAdminCall(password,'list');list.replaceChildren();
-      programExams=(data.exams||[]).filter(ex=>ex.program_code==='trial2026_1'&&Number(ex.program_slot)>=1&&Number(ex.program_slot)<=6);
-      const visibleExams=(data.exams||[]).filter(ex=>programOnly?(ex.program_code==='trial2026_1'&&Number(ex.program_slot)>=1&&Number(ex.program_slot)<=6):!ex.program_code);
-      if(!visibleExams.length){list.appendChild(inquiryEl('div',programOnly?'لم يتم إعداد امتحانات البرنامج بعد.':'لا توجد اختبارات حتى الآن.','placeholder'));return;}
+      const visibleExams=(data.exams||[]).filter(ex=>!ex.program_code);
+      if(!visibleExams.length){list.appendChild(inquiryEl('div','لا توجد اختبارات حتى الآن.','placeholder'));return;}
       visibleExams.forEach(ex=>{
         const card=examPanelCard();
         const head=inquiryEl('strong',ex.title);head.style.cssText='display:block;color:#e8c977;font-size:18px;margin-bottom:8px;';
@@ -1929,23 +1892,18 @@ function renderAdminExams(main,password,programOnly=false){
   }
   function showForm(ex=null){
     main.replaceChildren();
-    const back=inquiryButton('← العودة إلى قائمة الاختبارات',()=>renderAdminExams(main,password,programOnly));
+    const back=inquiryButton('← العودة إلى قائمة الاختبارات',()=>renderAdminExams(main,password));
     back.style.cssText+='margin-bottom:12px;';
     main.appendChild(back);
     main.appendChild(inquiryEl('div',ex?'تعديل الاختبار':'إنشاء اختبار جديد','page-title'));
     const formStatus=inquiryEl('div');main.appendChild(formStatus);
     const form=examPanelCard();form.style.margin='12px auto 20px';
     form.appendChild(inquiryEl('h3',ex?'تعديل الاختبار':'إنشاء اختبار')); 
-    const titleInput=examInput('عنوان الاختبار',ex?.title||(programOnly?'الامتحان التجريبي 2026 - '+(programExams.filter(x=>x.program_code==='trial2026_1').length+1):''));
+    const titleInput=examInput('عنوان الاختبار',ex?.title||'');
     const branchInput=examInput('الفرع (علمي / أدبي / ...)',ex?.branch||'');
     const subjectInput=examInput('المادة',ex?.subject||'');
     const durationInput=examInput('المدة بالدقائق',ex?.duration_minutes||30,'number');
-    const slotInput=examInput('رقم الامتحان من 1 إلى 6',ex?.program_slot||(programExams.filter(x=>x.program_code==='trial2026_1').length+1),'number');
-    if(programOnly){subjectInput.readOnly=true;subjectInput.placeholder='تُحدد المادة تلقائياً حسب رقم الامتحان';const syncTrialSubject=()=>{const slot=Number(slotInput.value);subjectInput.value=Number.isInteger(slot)&&slot>=1&&slot<=6?TRIAL_SUBJECTS[slot-1]:'';};slotInput.addEventListener('input',syncTrialSubject);syncTrialSubject();}
-    const openInput=examInput('موعد فتح الامتحان',ex?.opens_at?(()=>{const d=new Date(ex.opens_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
-    const closeInput=examInput('موعد إغلاق الامتحان',ex?.closes_at?(()=>{const d=new Date(ex.closes_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
-    openInput.style.direction=closeInput.style.direction='ltr';openInput.style.colorScheme=closeInput.style.colorScheme='dark';
-    [ ...(programOnly?[['رقم الامتحان',slotInput],['موعد الفتح',openInput],['موعد الإغلاق',closeInput]]:[]), ['عنوان الاختبار',titleInput],['الفرع',branchInput],['المادة',subjectInput],['مدة الاختبار بالدقائق',durationInput] ].forEach(([t,e])=>{form.appendChild(examLabel(t));form.appendChild(e);});
+    [['عنوان الاختبار',titleInput],['الفرع',branchInput],['المادة',subjectInput],['مدة الاختبار بالدقائق',durationInput]].forEach(([t,e])=>{form.appendChild(examLabel(t));form.appendChild(e);});
     const qWrap=inquiryEl('div');qWrap.style.marginTop='12px';
     const questions=(ex?.questions||[]).map(q=>({text:q.text,options:[...q.options],correct:Number(q.correct)}));
     function drawQuestions(){
@@ -1988,20 +1946,19 @@ function renderAdminExams(main,password,programOnly=false){
     const save=inquiryButton('حفظ الاختبار',async()=>{
       try{
         save.disabled=true;
-        if(programOnly&&questions.length!==40)throw new Error('يجب أن يحتوي كل امتحان تجريبي على 40 سؤالاً بالضبط. العدد الحالي: '+questions.length);
         if(mode.value==='scheduled'&&!release.value)throw new Error('حدد موعد صدور النتائج أولاً.');
         const releaseDate=release.value?new Date(release.value):null;
         if(releaseDate&&!Number.isFinite(releaseDate.getTime()))throw new Error('موعد صدور النتائج غير صالح.');
-        const payload={id:ex?.id,title:titleInput.value,branch:branchInput.value,subject:subjectInput.value,duration_minutes:Number(durationInput.value),questions,...(programOnly?{program_code:'trial2026_1',program_slot:Number(slotInput.value),opens_at:openInput.value?new Date(openInput.value).toISOString():null,closes_at:closeInput.value?new Date(closeInput.value).toISOString():null}:{})};
+        const payload={id:ex?.id,title:titleInput.value,branch:branchInput.value,subject:subjectInput.value,duration_minutes:Number(durationInput.value),questions};
         const saved=await examAdminCall(password,'save',payload);
         await examAdminCall(password,'release',{id:ex?.id||saved.exam?.id,mode:mode.value,release_at:releaseDate?releaseDate.toISOString():null,released:released.checked});
         inquiryStatus(formStatus,'تم حفظ الاختبار وإعدادات النتائج.');
-        renderAdminExams(main,password,programOnly);
+        renderAdminExams(main,password);
       }catch(e){inquiryStatus(formStatus,e.message,true);}
       finally{save.disabled=false;}
     });
     save.style.cssText+='width:100%;margin-top:12px;';
-    const cancel=inquiryButton('إلغاء',()=>renderAdminExams(main,password,programOnly));cancel.style.cssText+='width:100%;margin-top:8px;background:#334155;color:#fff;';
+    const cancel=inquiryButton('إلغاء',()=>renderAdminExams(main,password));cancel.style.cssText+='width:100%;margin-top:8px;background:#334155;color:#fff;';
     form.append(save,cancel);main.appendChild(form);form.scrollIntoView({behavior:'smooth',block:'start'});
   }
   load();
@@ -2027,11 +1984,6 @@ function renderAdminExamResults(main,node){
   }
   load();
 }
-async function examStudentProfileCall(method='GET',body=null){
-  const headers=await inquirySessionHeaders();
-  if(body)headers['Content-Type']='application/json';
-  return inquiryApi('/api/trial-student-profile',{method,headers,...(body?{body:JSON.stringify(body)}:{})});
-}
 async function renderStudentExams(main){
   main.replaceChildren();
   const loadingTitle=inquiryEl('div','الامتحانات القائمة الآن','page-title');
@@ -2040,36 +1992,12 @@ async function renderStudentExams(main){
   let data;
   try{
     data=await examStudentCall('GET');
-    if(!data.profile?.full_name){
-      main.replaceChildren();
-      const gateTitle=inquiryEl('div','تسجيل الاسم الرباعي','page-title');
-      const gateCard=examPanelCard();
-      gateCard.appendChild(inquiryEl('h3','أدخل اسمك الرباعي لإكمال الدخول إلى الامتحانات'));
-      gateCard.appendChild(inquiryEl('p','سيُستخدم الاسم كما تكتبه هنا في شهادة الاختبارات التجريبية 2026. يُحفظ مرة واحدة ويرتبط بحسابك.'));
-      const nameInput=document.createElement('input');
-      nameInput.type='text';nameInput.autocomplete='name';nameInput.maxLength=160;
-      nameInput.placeholder='مثال: محمد أحمد علي حسن';
-      nameInput.style.cssText='width:100%;box-sizing:border-box;padding:13px;border:1px solid #c9a24b;border-radius:10px;background:#fff;color:#172943;font:inherit;margin:10px 0;text-align:right;';
-      const hint=inquiryEl('div','اكتب أربعة أسماء مفصولة بمسافات.');hint.style.cssText='font-size:13px;color:#bdc6d4;margin-bottom:10px;';
-      const saveStatus=inquiryEl('div');
-      const saveButton=inquiryButton('حفظ الاسم ومتابعة',async()=>{
-        saveButton.disabled=true;saveButton.textContent='جارٍ حفظ الاسم...';
-        try{
-          const saved=await examStudentProfileCall('POST',{full_name:nameInput.value});
-          if(!saved.profile?.full_name)throw new Error('لم يتم حفظ الاسم. حاول مرة أخرى.');
-          await renderStudentExams(main);
-        }catch(e){inquiryStatus(saveStatus,e.message,true);saveButton.disabled=false;saveButton.textContent='حفظ الاسم ومتابعة';}
-      });
-      saveButton.style.cssText+='width:100%;margin-top:8px;';
-      gateCard.append(nameInput,hint,saveButton,saveStatus);
-      main.append(gateTitle,gateCard);
-      return;
-    }
   }catch(e){
     main.replaceChildren();
     const gateTitle=inquiryEl('div','الامتحانات القائمة الآن','page-title');
     const gateStatus=inquiryEl('div');inquiryStatus(gateStatus,e.message,true);
-    main.append(gateTitle,gateStatus);return;
+    main.append(gateTitle,gateStatus);
+    return;
   }
   main.replaceChildren();
   const title=inquiryEl('div','الامتحانات القائمة الآن','page-title');main.appendChild(title);
@@ -2091,93 +2019,11 @@ async function renderStudentExams(main){
         const existingSession=data.sessions.find(s=>s.exam_id===ex.id);
         card.appendChild(inquiryEl('div','لديك محاولة محفوظة. يمكنك متابعة الامتحان من حيث توقفت.'));
         const start=inquiryButton('متابعة الامتحان',()=>startExam(ex,card,existingSession));card.appendChild(start);
-      }else if(ex.program_code==='trial2026_1' && ex.opens_at && Date.now()<new Date(ex.opens_at).getTime()){
-        card.appendChild(inquiryEl('div','يفتح هذا الامتحان في: '+new Date(ex.opens_at).toLocaleString('ar')));
-      }else if(ex.program_code==='trial2026_1' && ex.closes_at && Date.now()>=new Date(ex.closes_at).getTime()){
-        card.appendChild(inquiryEl('div','انتهى موعد الامتحان. تم اعتماد علامة صفر لعدم التقديم.'));
       }else{
-        if(ex.program_code==='trial2026_1' && ex.closes_at)card.appendChild(inquiryEl('div','آخر موعد للتقديم: '+new Date(ex.closes_at).toLocaleString('ar')));
         const start=inquiryButton('ابدأ الاختبار',()=>startExam(ex,card,null));card.appendChild(start);
       }
       list.appendChild(card);
     });
-    if(data.certificate_ready){
-      const certCard=examPanelCard();
-      certCard.appendChild(inquiryEl('h3','🎓 شهادة برنامج الاختبارات التجريبية 2026 (1)'));
-      certCard.appendChild(inquiryEl('p','اكتملت الامتحانات وأُعلنت النتائج. يمكنك الآن إصدار شهادة الإنجاز بالمعدل النهائي.'));
-      const certButton=inquiryButton('إصدار الشهادة وفتح نسخة قابلة للطباعة PDF',async()=>{
-        const popup=window.open('about:blank','_blank');
-        if(!popup){inquiryStatus(status,'اسمح بالنوافذ المنبثقة للموقع حتى نعرض الشهادة.',true);return;}
-        certButton.disabled=true;
-        try{
-          const headers=await inquirySessionHeaders();headers['Content-Type']='application/json';
-          const response=await fetch('/api/trial-certificates',{method:'POST',headers,body:'{}'});
-          const result=await response.json();if(!response.ok||!result.certificate)throw new Error(result.error||'تعذر إصدار الشهادة.');
-          const c=result.certificate;
-          const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-          const safeName=esc(c.name||'طالب');
-          const subjects=Array.isArray(c.subjects)?c.subjects.slice().sort((a,b)=>Number(a.slot)-Number(b.slot)):[];
-          if(subjects.length!==6)throw new Error('بيانات علامات المواد الست غير مكتملة. تواصل مع إدارة المنصة.');
-          const total=subjects.reduce((sum,x)=>sum+Number(x.score||0),0);
-          const rows=subjects.map((x,i)=>'<tr><td>'+String(i+1)+'</td><td>'+esc(x.subject)+'</td><td>'+Number(x.score).toFixed(2)+' / 100</td></tr>').join('');
-          const issued=new Date(c.issued_at).toLocaleDateString('ar-PS',{year:'numeric',month:'long',day:'numeric'});
-          popup.document.open();
-          popup.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اختبارات تجريبية لعام 2026 - توجيهي فلسطين</title>
-          <style>
-          @page{size:A4 landscape;margin:8mm}
-          *{box-sizing:border-box}
-          body{margin:0;background:#e9e7e0;color:#172943;font-family:Tahoma,Arial,sans-serif}
-          .print{display:block;margin:14px auto;padding:11px 28px;border:0;border-radius:8px;background:#172943;color:#fff;font: bold 15px Tahoma;cursor:pointer}
-          .certificate{position:relative;width:100%;min-height:190mm;margin:0 auto;background:linear-gradient(135deg,#fffef9,#f8f4e8);border:7px double #b58b3b;outline:2px solid #172943;outline-offset:-15px;padding:16px 30px 14px;text-align:center;overflow:hidden}
-          .certificate:before,.certificate:after{content:"";position:absolute;width:170px;height:170px;border:2px solid rgba(181,139,59,.24);border-radius:50%;top:-95px}
-          .certificate:before{right:-75px}.certificate:after{left:-75px}
-          .top{display:flex;align-items:center;justify-content:center;gap:18px;margin:0 auto 3px}
-          .logo{width:92px;height:92px;object-fit:contain;border-radius:50%;border:3px solid #b58b3b;background:#172943;padding:4px}
-          .brand{font-size:23px;font-weight:900;color:#172943;line-height:1.7}
-          .subbrand{font-size:13px;color:#87662d;font-weight:bold}
-          .rule{height:2px;width:75%;margin:8px auto 12px;background:linear-gradient(90deg,transparent,#b58b3b,transparent)}
-          h1{font-size:30px;color:#9a742e;margin:5px 0 7px;font-weight:900}
-          .intro{font-size:15px;line-height:1.8}
-          .student{font-size:25px;font-weight:900;color:#172943;margin:3px 0 7px;text-decoration:underline;text-decoration-color:#c9a24b;text-underline-offset:7px}
-          .desc{font-size:14px;margin:8px 0 12px}
-          table{width:82%;margin:0 auto 10px;border-collapse:collapse;font-size:14px;background:#fffdf7}
-          th{background:#172943;color:#f4d98c;font-weight:bold}
-          th,td{border:1px solid #b58b3b;padding:7px 10px}
-          td:first-child{width:55px}
-          .summary{display:flex;justify-content:center;gap:22px;margin:10px auto}
-          .metric{min-width:190px;padding:8px 18px;border:1px solid #c9a24b;border-radius:9px;background:#fbf7e9}
-          .metric small{display:block;color:#6d5a34;font-size:12px;margin-bottom:4px}
-          .metric strong{font-size:23px;color:#9a742e}
-          .footer{display:flex;justify-content:space-between;align-items:end;margin:18px 8px 0;font-size:12px;text-align:center;gap:20px}
-          .seal{border:2px solid #b58b3b;border-radius:50%;width:76px;height:76px;display:flex;align-items:center;justify-content:center;color:#9a742e;font-weight:bold;font-size:12px;line-height:1.5}
-          .signature{font-weight:bold;color:#172943;line-height:1.8}
-          @media print{body{background:#fff}.print{display:none}.certificate{min-height:190mm;break-inside:avoid}}
-          </style><body>
-          <button class="print" onclick="window.print()">طباعة الشهادة / حفظ PDF</button>
-          <main class="certificate">
-            <div class="top"><img class="logo" src="/favicon.png" alt="شعار توجيهي فلسطين"><div><div class="brand">منصة توجيهي فلسطين</div><div class="subbrand">مجموعات علي زهد التعليمية</div></div></div>
-            <div class="rule"></div>
-            <h1>اختبارات تجريبية لعام 2026</h1>
-            <div class="intro">تشهد منصة توجيهي فلسطين بأن الطالب</div>
-            <div class="student">${safeName}</div>
-            <div class="desc">قد أتم برنامج الاختبارات التجريبية، وكانت نتائجه في المواد الآتية:</div>
-            <table><thead><tr><th>م</th><th>المادة</th><th>العلامة</th></tr></thead><tbody>${rows}</tbody></table>
-            <div class="summary">
-              <div class="metric"><small>المجموع الكلي</small><strong>${total.toFixed(2)} / 600</strong></div>
-              <div class="metric"><small>المعدل النهائي</small><strong>${Number(c.average).toFixed(2)}%</strong></div>
-            </div>
-            <div class="footer">
-              <div class="signature">منصة توجيهي فلسطين<br>تاريخ الإصدار: ${issued}</div>
-              <div class="seal">ختم<br>المنصة</div>
-            </div>
-          </main></body></html>`);
-          popup.document.close();
-        }catch(e){popup.close();inquiryStatus(status,e.message,true);}
-        finally{certButton.disabled=false;}
-      });
-      certButton.style.cssText+='width:100%;margin-top:12px;';
-      certCard.appendChild(certButton);list.appendChild(certCard);
-    }
   }catch(e){inquiryStatus(status,e.message,true);}
 
   async function startExam(ex,card,existingSession=null){
@@ -2197,8 +2043,7 @@ async function renderStudentExams(main){
     card.appendChild(inquiryEl('p','المدة المحددة: '+ex.duration_minutes+' دقيقة. يسمح بتقديم محاولة واحدة فقط. عند انتهاء الوقت سيتم تسليم إجاباتك تلقائيًا.'));
 
     const durationMs=Math.max(1,Number(ex.duration_minutes)||30)*60000;
-    const scheduleDeadline=ex.program_code==='trial2026_1'&&ex.closes_at?Date.parse(ex.closes_at):Infinity;
-    const deadline=Math.min(startedAt+durationMs,Number.isFinite(scheduleDeadline)?scheduleDeadline:Infinity);
+    const deadline=startedAt+durationMs;
     const timer=inquiryEl('div');
     timer.setAttribute('role','timer');
     timer.setAttribute('aria-live','off');
@@ -2358,7 +2203,6 @@ if(node.type === 'admin-dashboard'){
   makeAction('👨‍🎓','الطلاب المسجلون',()=>{stack.push({type:'admin-students',label:'الطلاب المسجلون',users:node.users||[]});render();});
   makeAction('📚','إدارة الملفات والملازم',()=>{stack.push({type:'admin-study-files',label:'إدارة الملفات والملازم',adminPassword:node.adminPassword});render();});
   makeAction('📝','إدارة الاختبارات',()=>{stack.push({type:'admin-exams',label:'إدارة الاختبارات',adminPassword:node.adminPassword});render();});
-  makeAction('🏆','إنشاء الاختبارات التجريبية 2026 (1)',()=>{stack.push({type:'admin-trial-exams',label:'إنشاء الاختبارات التجريبية 2026 (1)',adminPassword:node.adminPassword});render();});
   makeAction('🔐','إدارة كلمات مرور المشرفين',()=>{stack.push({type:'admin-passwords-entry',label:'إدارة كلمات مرور المشرفين'});render();});
   main.appendChild(actionBar);
   return;
@@ -2544,7 +2388,6 @@ if(node.type === 'admin-inquiries'){
 if(node.type === 'admin-exams'){renderAdminExams(main,node.adminPassword);return;}
 if(node.type === 'admin-exam-results'){renderAdminExamResults(main,node);return;}
 if(node.type === 'exams-entry'){renderStudentExams(main);return;}
-if(node.type === 'admin-trial-exams'){renderAdminExams(main,node.adminPassword,true);return;}
 if(node.type === 'admin-data-entry'){
   const title = document.createElement('div');
   title.className = 'page-title';
