@@ -1854,10 +1854,12 @@ function renderAdminExams(main,password,programOnly=false){
   create.style.cssText+='display:block;width:100%;max-width:850px;margin:0 auto 14px;';
   main.appendChild(create);
   const list=inquiryEl('div');main.appendChild(list);
+  let programExams=[];
   async function load(){
     list.textContent='جارٍ تحميل الاختبارات...';
     try{
       const data=await examAdminCall(password,'list');list.replaceChildren();
+      programExams=data.exams||[];
       const visibleExams=(data.exams||[]).filter(ex=>programOnly?ex.program_code==='trial2026_1':!ex.program_code);
       if(!visibleExams.length){list.appendChild(inquiryEl('div',programOnly?'لم يتم إعداد امتحانات البرنامج بعد.':'لا توجد اختبارات حتى الآن.','placeholder'));return;}
       visibleExams.forEach(ex=>{
@@ -1878,11 +1880,11 @@ function renderAdminExams(main,password,programOnly=false){
   function showForm(ex=null){
     const form=examPanelCard();form.style.margin='12px auto 20px';
     form.appendChild(inquiryEl('h3',ex?'تعديل الاختبار':'إنشاء اختبار')); 
-    const titleInput=examInput('عنوان الاختبار',ex?.title||(programOnly?'الامتحان التجريبي 2026 - '+((data.exams||[]).filter(x=>x.program_code==='trial2026_1').length+1):''));
+    const titleInput=examInput('عنوان الاختبار',ex?.title||(programOnly?'الامتحان التجريبي 2026 - '+(programExams.filter(x=>x.program_code==='trial2026_1').length+1):''));
     const branchInput=examInput('الفرع (علمي / أدبي / ...)',ex?.branch||'');
     const subjectInput=examInput('المادة',ex?.subject||'');
     const durationInput=examInput('المدة بالدقائق',ex?.duration_minutes||30,'number');
-    const slotInput=examInput('رقم الامتحان من 1 إلى 7',ex?.program_slot||((data.exams||[]).filter(x=>x.program_code==='trial2026_1').length+1),'number');
+    const slotInput=examInput('رقم الامتحان من 1 إلى 7',ex?.program_slot||(programExams.filter(x=>x.program_code==='trial2026_1').length+1),'number');
     const openInput=examInput('موعد فتح الامتحان',ex?.opens_at?(()=>{const d=new Date(ex.opens_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
     const closeInput=examInput('موعد إغلاق الامتحان',ex?.closes_at?(()=>{const d=new Date(ex.closes_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
     openInput.style.direction=closeInput.style.direction='ltr';openInput.style.colorScheme=closeInput.style.colorScheme='dark';
@@ -1982,7 +1984,12 @@ async function renderStudentExams(main){
         const r=data.results?.[ex.id], attempt=data.attempts?.[ex.id];
         card.appendChild(inquiryEl('div',r?('تم اعتماد نتيجتك: '+Number(r.score).toFixed(2)+'% ('+r.correct_count+' من '+r.total_questions+')'):'تم تسليم الاختبار. ستظهر العلامة عند نشر النتائج من المشرف.'));
         if(attempt){const secs=Math.max(0,Math.floor(Number(attempt.duration_seconds)||0));card.appendChild(inquiryEl('div','الفترة التي استغرقتها: '+Math.floor(secs/60)+' دقيقة و'+(secs%60)+' ثانية'));if(attempt.started_at)card.appendChild(inquiryEl('div','وقت بدء الاختبار: '+new Date(attempt.started_at).toLocaleString('ar')));if(attempt.submitted_at)card.appendChild(inquiryEl('div','وقت التسليم: '+new Date(attempt.submitted_at).toLocaleString('ar')));}
+      }else if(ex.program_code==='trial2026_1' && ex.opens_at && Date.now()<new Date(ex.opens_at).getTime()){
+        card.appendChild(inquiryEl('div','يفتح هذا الامتحان في: '+new Date(ex.opens_at).toLocaleString('ar')));
+      }else if(ex.program_code==='trial2026_1' && ex.closes_at && Date.now()>=new Date(ex.closes_at).getTime()){
+        card.appendChild(inquiryEl('div','انتهى موعد الامتحان. تم اعتماد علامة صفر لعدم التقديم.'));
       }else{
+        if(ex.program_code==='trial2026_1' && ex.closes_at)card.appendChild(inquiryEl('div','آخر موعد للتقديم: '+new Date(ex.closes_at).toLocaleString('ar')));
         const start=inquiryButton('ابدأ الاختبار',()=>startExam(ex,card));card.appendChild(start);
       }
       list.appendChild(card);
