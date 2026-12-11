@@ -1949,6 +1949,7 @@ function renderAdminExams(main,password,programOnly=false){
     function drawQuestions(){
       qWrap.replaceChildren();
       qWrap.appendChild(examLabel('أسئلة الاختبار'));
+      const count=inquiryEl('div',`عدد الأسئلة: ${questions.length} / 40`);count.style.cssText='font-size:13px;color:'+(questions.length===40?'#86d6a0':'#f2c879')+';margin:4px 0 10px;font-weight:700;';qWrap.appendChild(count);
       questions.forEach((q,i)=>{
         const block=inquiryEl('div');block.style.cssText='padding:12px;margin:10px 0;background:rgba(0,0,0,.18);border:1px solid rgba(201,162,75,.25);border-radius:10px;';
         block.appendChild(inquiryEl('strong','السؤال '+(i+1)));
@@ -1985,11 +1986,12 @@ function renderAdminExams(main,password,programOnly=false){
     const save=inquiryButton('حفظ الاختبار',async()=>{
       try{
         save.disabled=true;
-        const payload={id:ex?.id,title:titleInput.value,branch:branchInput.value,subject:subjectInput.value,duration_minutes:Number(durationInput.value),questions,...(programOnly?{program_code:'trial2026_1',program_slot:Number(slotInput.value),opens_at:openInput.value?new Date(openInput.value).toISOString():null,closes_at:closeInput.value?new Date(closeInput.value).toISOString():null}:{})};
-        const saved=await examAdminCall(password,'save',payload);
+        if(programOnly&&questions.length!==40)throw new Error('يجب أن يحتوي كل امتحان تجريبي على 40 سؤالاً بالضبط. العدد الحالي: '+questions.length);
         if(mode.value==='scheduled'&&!release.value)throw new Error('حدد موعد صدور النتائج أولاً.');
         const releaseDate=release.value?new Date(release.value):null;
         if(releaseDate&&!Number.isFinite(releaseDate.getTime()))throw new Error('موعد صدور النتائج غير صالح.');
+        const payload={id:ex?.id,title:titleInput.value,branch:branchInput.value,subject:subjectInput.value,duration_minutes:Number(durationInput.value),questions,...(programOnly?{program_code:'trial2026_1',program_slot:Number(slotInput.value),opens_at:openInput.value?new Date(openInput.value).toISOString():null,closes_at:closeInput.value?new Date(closeInput.value).toISOString():null}:{})};
+        const saved=await examAdminCall(password,'save',payload);
         await examAdminCall(password,'release',{id:ex?.id||saved.exam?.id,mode:mode.value,release_at:releaseDate?releaseDate.toISOString():null,released:released.checked});
         inquiryStatus(formStatus,'تم حفظ الاختبار وإعدادات النتائج.');
         renderAdminExams(main,password,programOnly);
@@ -2083,13 +2085,17 @@ async function renderStudentExams(main){
         const r=data.results?.[ex.id], attempt=data.attempts?.[ex.id];
         card.appendChild(inquiryEl('div',r?(attempt?.absence?'لم تتقدم خلال فترة الامتحان. تم اعتماد علامة صفر.':'تم اعتماد نتيجتك: '+Number(r.score).toFixed(2)+'% ('+r.correct_count+' من '+r.total_questions+')'):'تم تسليم الاختبار. ستظهر العلامة عند نشر النتائج من المشرف.'));
         if(attempt){const secs=Math.max(0,Math.floor(Number(attempt.duration_seconds)||0));card.appendChild(inquiryEl('div','الفترة التي استغرقتها: '+Math.floor(secs/60)+' دقيقة و'+(secs%60)+' ثانية'));if(attempt.started_at)card.appendChild(inquiryEl('div','وقت بدء الاختبار: '+new Date(attempt.started_at).toLocaleString('ar')));if(attempt.submitted_at)card.appendChild(inquiryEl('div','وقت التسليم: '+new Date(attempt.submitted_at).toLocaleString('ar')));}
+      }else if(data.sessions?.some(s=>s.exam_id===ex.id)){
+        const existingSession=data.sessions.find(s=>s.exam_id===ex.id);
+        card.appendChild(inquiryEl('div','لديك محاولة محفوظة. يمكنك متابعة الامتحان من حيث توقفت.'));
+        const start=inquiryButton('متابعة الامتحان',()=>startExam(ex,card,existingSession));card.appendChild(start);
       }else if(ex.program_code==='trial2026_1' && ex.opens_at && Date.now()<new Date(ex.opens_at).getTime()){
         card.appendChild(inquiryEl('div','يفتح هذا الامتحان في: '+new Date(ex.opens_at).toLocaleString('ar')));
       }else if(ex.program_code==='trial2026_1' && ex.closes_at && Date.now()>=new Date(ex.closes_at).getTime()){
         card.appendChild(inquiryEl('div','انتهى موعد الامتحان. تم اعتماد علامة صفر لعدم التقديم.'));
       }else{
         if(ex.program_code==='trial2026_1' && ex.closes_at)card.appendChild(inquiryEl('div','آخر موعد للتقديم: '+new Date(ex.closes_at).toLocaleString('ar')));
-        const start=inquiryButton('ابدأ الاختبار',()=>startExam(ex,card));card.appendChild(start);
+        const start=inquiryButton('ابدأ الاختبار',()=>startExam(ex,card,null));card.appendChild(start);
       }
       list.appendChild(card);
     });
@@ -2176,7 +2182,7 @@ async function renderStudentExams(main){
     }
   }catch(e){inquiryStatus(status,e.message,true);}
 
-  async function startExam(ex,card){
+  async function startExam(ex,card,existingSession=null){
     let session;
     try{session=await examStudentCall('POST',{action:'start',exam_id:ex.id});}
     catch(e){inquiryStatus(status,e.message,true);return;}
