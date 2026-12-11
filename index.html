@@ -1982,7 +1982,7 @@ async function renderStudentExams(main){
       card.append(h,meta);
       if(submitted.has(ex.id)){
         const r=data.results?.[ex.id], attempt=data.attempts?.[ex.id];
-        card.appendChild(inquiryEl('div',r?('تم اعتماد نتيجتك: '+Number(r.score).toFixed(2)+'% ('+r.correct_count+' من '+r.total_questions+')'):'تم تسليم الاختبار. ستظهر العلامة عند نشر النتائج من المشرف.'));
+        card.appendChild(inquiryEl('div',r?(attempt?.absence?'لم تتقدم خلال فترة الامتحان. تم اعتماد علامة صفر.':'تم اعتماد نتيجتك: '+Number(r.score).toFixed(2)+'% ('+r.correct_count+' من '+r.total_questions+')'):'تم تسليم الاختبار. ستظهر العلامة عند نشر النتائج من المشرف.'));
         if(attempt){const secs=Math.max(0,Math.floor(Number(attempt.duration_seconds)||0));card.appendChild(inquiryEl('div','الفترة التي استغرقتها: '+Math.floor(secs/60)+' دقيقة و'+(secs%60)+' ثانية'));if(attempt.started_at)card.appendChild(inquiryEl('div','وقت بدء الاختبار: '+new Date(attempt.started_at).toLocaleString('ar')));if(attempt.submitted_at)card.appendChild(inquiryEl('div','وقت التسليم: '+new Date(attempt.submitted_at).toLocaleString('ar')));}
       }else if(ex.program_code==='trial2026_1' && ex.opens_at && Date.now()<new Date(ex.opens_at).getTime()){
         card.appendChild(inquiryEl('div','يفتح هذا الامتحان في: '+new Date(ex.opens_at).toLocaleString('ar')));
