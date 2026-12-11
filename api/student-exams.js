@@ -12,7 +12,7 @@ module.exports = async (req,res) => {
         h.db('exam_sessions?student_id=eq.'+studentFilter+'&select=exam_id,started_at'),
         h.db('trial_exam_student_profiles?student_id=eq.'+studentFilter+'&select=full_name')
       ]);
-      const safe=(exams||[]).filter(e=>e.program_code!=='trial2026_1'||Number(e.program_slot)<=6).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released,program_code:e.program_code||null,program_slot:e.program_slot||null,opens_at:e.opens_at||null,closes_at:e.closes_at||null}));
+      const safe=(exams||[]).filter(e=>e.program_code!=='trial2026_1'||(Number(e.program_slot)>=1&&Number(e.program_slot)<=6)).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released,program_code:e.program_code||null,program_slot:e.program_slot||null,opens_at:e.opens_at||null,closes_at:e.closes_at||null}));
       const absenceResults=(absences||[]).map(x=>({exam_id:x.exam_id,score:0,total_questions:x.total_questions,correct_count:0,submitted_at:x.closed_at,absence:true}));
       const allDone=[...(done||[]),...absenceResults];
 
