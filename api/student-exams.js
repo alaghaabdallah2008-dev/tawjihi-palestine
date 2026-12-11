@@ -62,9 +62,14 @@ module.exports = async (req,res) => {
       }
       const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at,saved_answers');
       if (!sessions?.length) return h.json(res,400,{error:'ابدأ الاختبار أولاً.'});
-      const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id');
-      if (existing?.length) return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار.'});
       const questions=Array.isArray(exam.questions)?exam.questions:[];
+      const released=exam.results_released || exam.result_mode==='immediate' || (exam.result_mode==='scheduled' && exam.results_release_at && new Date(exam.results_release_at)<=new Date());
+      const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id,score,total_questions,correct_count,submitted_at');
+      if(existing?.length){
+        const prior=existing[0],startedAt=sessions[0].started_at;
+        const durationSeconds=Math.max(0,Math.floor((new Date(prior.submitted_at).getTime()-new Date(startedAt).getTime())/1000));
+        return h.json(res,200,{submitted:true,result:released?prior:null,attempt:{started_at:startedAt,submitted_at:prior.submitted_at,duration_seconds:durationSeconds}});
+      }
       const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
       const submitReceivedAt=Date.now();
       const networkGraceMs=15000;
@@ -89,11 +94,17 @@ module.exports = async (req,res) => {
       const score=questions.length?Math.round(correct/questions.length*10000)/100:0;
       const name=user.user_metadata?.full_name||user.user_metadata?.name||'طالب';
       const rows=await h.db('exam_results?on_conflict=exam_id,student_id&select=id,score,total_questions,correct_count,submitted_at',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({exam_id:examId,student_id:user.id,student_name:name,student_email:user.email||'',answers,score,total_questions:questions.length,correct_count:correct})});
-      if(!rows?.length)return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار أو تم اعتماد محاولتك تلقائياً.'});
+      if(!rows?.length){
+        const priorRows=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id,score,total_questions,correct_count,submitted_at');
+        const prior=priorRows?.[0];
+        if(!prior)return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار أو تم اعتماد محاولتك تلقائياً.'});
+        const startedAt=sessions[0].started_at;
+        const durationSeconds=Math.max(0,Math.floor((new Date(prior.submitted_at).getTime()-new Date(startedAt).getTime())/1000));
+        return h.json(res,200,{submitted:true,result:released?prior:null,attempt:{started_at:startedAt,submitted_at:prior.submitted_at,duration_seconds:durationSeconds}});
+      }
       const submittedAt=rows[0].submitted_at||new Date().toISOString();
       const startedAt=sessions[0].started_at;
       const durationSeconds=Math.max(0,Math.floor((new Date(submittedAt).getTime()-new Date(startedAt).getTime())/1000));
-      const released=exam.results_released || exam.result_mode==='immediate' || (exam.result_mode==='scheduled' && exam.results_release_at && new Date(exam.results_release_at)<=new Date());
       return h.json(res,201,{submitted:true,result:released?(rows?.[0]||null):null,attempt:{started_at:startedAt,submitted_at:submittedAt,duration_seconds:durationSeconds}});
     }
     return h.json(res,405,{error:'Method not allowed'});
