@@ -52,7 +52,7 @@ function ownerAllowed(password) {
 }
 async function studentFromRequest(req) {
   const auth = String(req.headers.authorization || '');
-  const token = auth.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = auth.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return null;
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
     headers: { apikey: PUBLIC_KEY, Authorization: `Bearer ${token}` }
