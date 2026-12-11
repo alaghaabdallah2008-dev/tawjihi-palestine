@@ -1992,18 +1992,12 @@ async function renderStudentExams(main){
   let data;
   try{
     data=await examStudentCall('GET');
-  }catch(e){inquiryStatus(saveStatus,e.message,true);saveButton.disabled=false;saveButton.textContent='حفظ الاسم ومتابعة';}
-      });
-      saveButton.style.cssText+='width:100%;margin-top:8px;';
-      gateCard.append(nameInput,hint,saveButton,saveStatus);
-      main.append(gateTitle,gateCard);
-      return;
-    }
   }catch(e){
     main.replaceChildren();
     const gateTitle=inquiryEl('div','الامتحانات القائمة الآن','page-title');
     const gateStatus=inquiryEl('div');inquiryStatus(gateStatus,e.message,true);
-    main.append(gateTitle,gateStatus);return;
+    main.append(gateTitle,gateStatus);
+    return;
   }
   main.replaceChildren();
   const title=inquiryEl('div','الامتحانات القائمة الآن','page-title');main.appendChild(title);
