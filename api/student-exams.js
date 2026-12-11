@@ -4,11 +4,15 @@ module.exports = async (req,res) => {
     const user=await h.studentFromRequest(req);
     if (!user?.id) return h.json(res,401,{error:'سجّل الدخول أولاً.'});
     if (req.method==='GET') {
-      const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released,program_code,program_slot,opens_at,closes_at&order=created_at.desc');
+      const studentFilter=encodeURIComponent(user.id);
+      const [exams,done,absences,sessions,profiles]=await Promise.all([
+        h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released,program_code,program_slot,opens_at,closes_at&order=created_at.desc'),
+        h.db('exam_results?student_id=eq.'+studentFilter+'&select=exam_id,score,total_questions,correct_count,submitted_at'),
+        h.db('trial_exam_absences?student_id=eq.'+studentFilter+'&select=exam_id,score,total_questions,closed_at'),
+        h.db('exam_sessions?student_id=eq.'+studentFilter+'&select=exam_id,started_at'),
+        h.db('trial_exam_student_profiles?student_id=eq.'+studentFilter+'&select=full_name')
+      ]);
       const safe=(exams||[]).filter(e=>e.program_code!=='trial2026_1'||Number(e.program_slot)<=6).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released,program_code:e.program_code||null,program_slot:e.program_slot||null,opens_at:e.opens_at||null,closes_at:e.closes_at||null}));
-      const done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
-      const absences=await h.db('trial_exam_absences?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,closed_at');
-      const sessions=await h.db('exam_sessions?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,started_at');
       const absenceResults=(absences||[]).map(x=>({exam_id:x.exam_id,score:0,total_questions:x.total_questions,correct_count:0,submitted_at:x.closed_at,absence:true}));
       const allDone=[...(done||[]),...absenceResults];
 
@@ -27,7 +31,7 @@ module.exports = async (req,res) => {
       const programClosed=programExams.length===6&&programExams.every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
       const programReleased=programExams.length===6&&programExams.every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=Date.now()));
       const programComplete=programClosed&&programReleased&&programExams.every(e=>byId[e.id]);
-      return h.json(res,200,{exams:safe,submitted:allDone.map(x=>x.exam_id),sessions:sessions||[],results:visibleResults,attempts,certificate_ready:programComplete});
+      return h.json(res,200,{exams:safe,profile:profiles?.[0]?{full_name:profiles[0].full_name}:null,submitted:allDone.map(x=>x.exam_id),sessions:sessions||[],results:visibleResults,attempts,certificate_ready:programComplete});
     }
     if (req.method==='POST') {
       const body=h.bodyOf(req);
