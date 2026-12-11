@@ -8,7 +8,7 @@ alter table public.exams
   add column if not exists closes_at timestamptz;
 
 -- Retire the removed seventh and eighth subjects before tightening the slot constraint.
-update public.exams set is_published = false, program_code = null, program_slot = null
+update public.exams set is_published = false, program_code = 'retired_trial2026_1', program_slot = null
 where program_code = 'trial2026_1' and program_slot in (7, 8);
 
 do $
