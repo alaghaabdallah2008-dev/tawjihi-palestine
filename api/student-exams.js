@@ -9,7 +9,7 @@ module.exports = async (req,res) => {
         h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released,program_code,program_slot,opens_at,closes_at&order=created_at.desc'),
         h.db('exam_results?student_id=eq.'+studentFilter+'&select=exam_id,score,total_questions,correct_count,submitted_at'),
         h.db('trial_exam_absences?student_id=eq.'+studentFilter+'&select=exam_id,score,total_questions,closed_at'),
-        h.db('exam_sessions?student_id=eq.'+studentFilter+'&select=exam_id,started_at'),
+        h.db('exam_sessions?student_id=eq.'+studentFilter+'&select=exam_id,started_at,saved_answers'),
         h.db('trial_exam_student_profiles?student_id=eq.'+studentFilter+'&select=full_name')
       ]);
       const safe=(exams||[]).filter(e=>e.program_code!=='trial2026_1'||(Number(e.program_slot)>=1&&Number(e.program_slot)<=6)).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released,program_code:e.program_code||null,program_slot:e.program_slot||null,opens_at:e.opens_at||null,closes_at:e.closes_at||null}));
@@ -48,22 +48,40 @@ module.exports = async (req,res) => {
         if(!Number.isFinite(opens)||!Number.isFinite(closes)||now<opens || (body.action==='start' && now>=closes)) return h.json(res,403,{error:now<opens?'لم يحن موعد فتح هذا الامتحان بعد.':'انتهى موعد الامتحان وتم إغلاقه.'});
       }
       if (body.action==='start') {
-        const prior=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
-        if (prior?.length) return h.json(res,200,{started_at:prior[0].started_at});
-        const started=await h.db('exam_sessions?select=started_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({exam_id:examId,student_id:user.id})});
-        return h.json(res,201,{started_at:started?.[0]?.started_at});
+        const prior=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at,saved_answers');
+        if (prior?.length) return h.json(res,200,{started_at:prior[0].started_at,saved_answers:prior[0].saved_answers||{}});
+        const started=await h.db('exam_sessions?select=started_at,saved_answers',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({exam_id:examId,student_id:user.id,saved_answers:{}})});
+        return h.json(res,201,{started_at:started?.[0]?.started_at,saved_answers:started?.[0]?.saved_answers||{}});
       }
-      const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
+      const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at,saved_answers');
       if (!sessions?.length) return h.json(res,400,{error:'ابدأ الاختبار أولاً.'});
+      const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id');
+      if (existing?.length) return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار.'});
+      const questions=Array.isArray(exam.questions)?exam.questions:[];
+      const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
+      const submitReceivedAt=Date.now();
+      const networkGraceMs=15000;
+      const timeExpired=submitReceivedAt>deadline+networkGraceMs || (exam.program_code==='trial2026_1' && exam.closes_at && submitReceivedAt>new Date(exam.closes_at).getTime()+networkGraceMs);
+      const validAnswers=(value)=>{
+        const out={}; if(!value||typeof value!=='object'||Array.isArray(value))return out;
+        for(const [key,val] of Object.entries(value)){const i=Number(key),v=Number(val);if(Number.isInteger(i)&&i>=0&&i<questions.length&&Number.isInteger(v)&&v>=0&&v<4)out[i]=v;}
+        return out;
+      };
+      if(body.action==='save'){
+        if(timeExpired)return h.json(res,409,{error:'انتهى وقت الاختبار. جارٍ اعتماد الإجابات المحفوظة.'});
+        const incoming=validAnswers(body.answers);
+        const merged={...(sessions[0].saved_answers||{}),...incoming};
+        await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saved_answers:merged})});
+        return h.json(res,200,{saved:true,saved_count:Object.keys(merged).length});
+      }
+      const incoming=validAnswers(body.answers);
+      const answers=timeExpired?(sessions[0].saved_answers||{}):{...(sessions[0].saved_answers||{}),...incoming};
+      if(!timeExpired)await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saved_answers:answers})});
       const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
       const submitReceivedAt=Date.now();
       // Small server-side grace for the automatic submit request to reach the API after the browser timer fires.
       const networkGraceMs=15000;
       const timeExpired=submitReceivedAt>deadline+networkGraceMs || (exam.program_code==='trial2026_1' && exam.closes_at && submitReceivedAt>new Date(exam.closes_at).getTime()+networkGraceMs);
-      const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id');
-      if (existing?.length) return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار.'});
-      const questions=Array.isArray(exam.questions)?exam.questions:[];
-      const answers=!timeExpired && body.answers&&typeof body.answers==='object'?body.answers:{};
       let correct=0;
       questions.forEach((q,i)=>{if(Number(answers[i])===Number(q.correct)) correct++;});
       const score=questions.length?Math.round(correct/questions.length*10000)/100:0;
