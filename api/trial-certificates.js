@@ -22,7 +22,9 @@ module.exports=async(req,res)=>{
   const scores=new Map();for(const r of [...(results||[]),...(absences||[])])scores.set(r.exam_id,Number(r.score)||0);
   if(!exams.every(e=>scores.has(e.id)))return h.json(res,403,{error:'لم تكتمل نتائجك الستة بعد. انتظر تسجيل الغياب تلقائيًا إذا تغيبت عن امتحان.'});
   const average=Math.round(exams.reduce((sum,e)=>sum+scores.get(e.id),0)/6*100)/100;
-  const name=user.user_metadata?.full_name||user.user_metadata?.name||user.email||'طالب';
+  const profiles=await h.db('trial_exam_student_profiles?student_id=eq.'+encodeURIComponent(user.id)+'&select=full_name');
+  const name=String(profiles?.[0]?.full_name||'').trim();
+  if(!name)return h.json(res,403,{error:'أكمل تسجيل اسمك الرباعي من قائمة الامتحانات أولاً.'});
   const code=crypto.randomBytes(6).toString('hex').toUpperCase();
   await h.db('trial_exam_certificates?on_conflict=student_id,program_code',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({student_id:user.id,student_name:name,student_email:user.email||'',program_code:'trial2026_1',average,certificate_code:code})});
   const rows=await h.db('trial_exam_certificates?student_id=eq.'+encodeURIComponent(user.id)+'&program_code=eq.trial2026_1&select=certificate_code,student_name,average,issued_at');
