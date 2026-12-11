@@ -1536,13 +1536,28 @@ async function inquiryApi(path, options={}) {
   if (!response.ok) throw new Error(data.error || 'تعذر تنفيذ الطلب');
   return data;
 }
-function inquirySessionHeaders(extra={}) {
-  const session = window.tawjihiSupabase?.auth;
-  if (!session?.getSession) return Promise.reject(new Error('تعذر تهيئة تسجيل الدخول. حدّث الصفحة وحاول مجددًا.'));
-  return session.getSession().then(({data, error}) => {
-    if (error || !data?.session?.access_token) throw new Error('سجّل الدخول باستخدام Google أولاً.');
-    return { ...extra, Authorization: 'Bearer ' + data.session.access_token };
-  });
+async function inquirySessionHeaders(extra={}) {
+  const auth = window.tawjihiSupabase?.auth;
+  if (!auth?.getSession) throw new Error('تعذر تهيئة تسجيل الدخول. حدّث الصفحة وحاول مجددًا.');
+
+  let { data, error } = await auth.getSession();
+  let activeSession = data?.session;
+
+  // استعادة الجلسة إذا لم يُرجع Supabase رمز الدخول عند فتح القسم.
+  if (!activeSession?.access_token) {
+    const refreshed = await auth.refreshSession();
+    if (!refreshed.error && refreshed.data?.session?.access_token) {
+      activeSession = refreshed.data.session;
+    } else if (error || refreshed.error || !activeSession) {
+      throw new Error('انتهت جلسة الدخول أو لم يتم استرجاعها. حدّث الصفحة وسجّل الدخول باستخدام Google مجددًا.');
+    }
+  }
+
+  if (!activeSession?.access_token) {
+    throw new Error('لم يتم العثور على جلسة Google فعالة. حدّث الصفحة وسجّل الدخول مجددًا.');
+  }
+
+  return { ...extra, Authorization: 'Bearer ' + activeSession.access_token };
 }
 function inquiryCard() {
   const box = inquiryEl('div');
