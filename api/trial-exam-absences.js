@@ -21,8 +21,9 @@ module.exports=async(req,res)=>{
     const secret=String(process.env.CRON_SECRET||'');
     const auth=String(req.headers.authorization||'');
     if(!secret||auth!==`Bearer ${secret}`)return h.json(res,401,{error:'Unauthorized'});
-    const now=new Date().toISOString();
-    const exams=await h.db("exams?program_code=eq.trial2026_1&is_published=eq.true&closes_at=lte."+encodeURIComponent(now)+"&program_slot=lte.6&select=id,title,questions,closes_at,program_slot");
+    // Wait one minute after closing so in-flight automatic submissions can finish before absences are recorded.
+    const cutoff=new Date(Date.now()-60*1000).toISOString();
+    const exams=await h.db("exams?program_code=eq.trial2026_1&is_published=eq.true&closes_at=lte."+encodeURIComponent(cutoff)+"&program_slot=lte.6&select=id,title,questions,closes_at,program_slot");
     if(!exams?.length)return h.json(res,200,{ok:true,processed:0,absences:0});
     const users=await listAuthUsers();
     const activeUsers=users.filter(u=>u.id&&!u.banned_until);
