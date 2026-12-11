@@ -1,4 +1,5 @@
 const h = require('./_lib/inquiries');
+const TRIAL_SUBJECTS=['اللغة العربية','الفيزياء','الكيمياء','الأحياء','الرياضيات','اللغة الإنجليزية'];
 module.exports = async (req,res) => {
   if (req.method !== 'POST') return h.json(res,405,{error:'Method not allowed'});
   try {
@@ -13,13 +14,18 @@ module.exports = async (req,res) => {
       const id=String(body.id||'');
       const title=String(body.title||'').trim();
       const branch=String(body.branch||'').trim();
-      const subject=String(body.subject||'').trim();
+      const requestedSubject=String(body.subject||'').trim();
       const duration=Math.max(1,Math.min(600,Number(body.duration_minutes)||30));
       const questions=Array.isArray(body.questions)?body.questions:[];
-      if (!title || !questions.length) return h.json(res,400,{error:'أدخل عنوان الاختبار وأضف سؤالاً واحداً على الأقل.'});
-      if (questions.some(q=>!q.text || !Array.isArray(q.options) || q.options.length!==4 || !Number.isInteger(q.correct) || q.correct<0 || q.correct>3 || q.options.some(x=>!String(x||'').trim()))) return h.json(res,400,{error:'تأكد من أن لكل سؤال أربعة خيارات وإجابة صحيحة.'});
-      const programCode=String(body.program_code||'').trim();
+      if (!title) return h.json(res,400,{error:'أدخل عنوان الاختبار.'});
+      const priorExam=id?await h.db('exams?id=eq.'+encodeURIComponent(id)+'&select=program_code'):null;
+      const programCode=String(body.program_code??priorExam?.[0]?.program_code??'').trim();
       const programSlot=programCode==='trial2026_1'?Number(body.program_slot):null;
+      if(programCode==='trial2026_1'&&(!Number.isInteger(programSlot)||programSlot<1||programSlot>6))return h.json(res,400,{error:'حدد رقم الامتحان من 1 إلى 6.'});
+      const subject=programCode==='trial2026_1'?TRIAL_SUBJECTS[programSlot-1]:requestedSubject;
+      if (!questions.length) return h.json(res,400,{error:'أضف أسئلة الاختبار قبل الحفظ.'});
+      if (programCode==='trial2026_1' && questions.length!==40) return h.json(res,400,{error:'يجب أن يحتوي كل امتحان من البرنامج التجريبي 2026 (1) على 40 سؤالاً بالضبط.'});
+      if (questions.some(q=>!String(q?.text||'').trim() || !Array.isArray(q.options) || q.options.length!==4 || !Number.isInteger(q.correct) || q.correct<0 || q.correct>3 || q.options.some(x=>!String(x||'').trim()))) return h.json(res,400,{error:'تأكد من أن لكل سؤال نصاً وأربعة خيارات مكتملة وإجابة صحيحة محددة.'});
       const opensAt=body.opens_at?new Date(body.opens_at):null;
       const closesAt=body.closes_at?new Date(body.closes_at):null;
       if(programCode && programCode!=='trial2026_1') return h.json(res,400,{error:'رمز البرنامج غير صالح.'});
@@ -36,8 +42,13 @@ module.exports = async (req,res) => {
     }
     if (action==='publish' || action==='release') {
       const id=encodeURIComponent(String(body.id||''));
-      const current=await h.db('exams?id=eq.'+id+'&select=program_code,opens_at,closes_at');
-      if(action==='publish' && body.value && current?.[0]?.program_code==='trial2026_1' && (!current[0].opens_at || !current[0].closes_at || new Date(current[0].closes_at)<=new Date(current[0].opens_at))) return h.json(res,400,{error:'يجب تحديد موعد فتح وإغلاق صالح قبل نشر الامتحان.'});
+      const current=await h.db('exams?id=eq.'+id+'&select=program_code,opens_at,closes_at,questions');
+      if(action==='publish' && body.value && current?.[0]?.program_code==='trial2026_1') {
+        const qs=Array.isArray(current[0].questions)?current[0].questions:[];
+        if(qs.length!==40) return h.json(res,400,{error:'لا يمكن نشر امتحان البرنامج التجريبي قبل اكتمال 40 سؤالاً بالضبط.'});
+        if(qs.some(q=>!String(q?.text||'').trim()||!Array.isArray(q.options)||q.options.length!==4||q.options.some(x=>!String(x||'').trim())||!Number.isInteger(q.correct)||q.correct<0||q.correct>3)) return h.json(res,400,{error:'لا يمكن نشر الامتحان: راجع نصوص الأسئلة والخيارات والإجابات الصحيحة.'});
+        if(!current[0].opens_at || !current[0].closes_at || new Date(current[0].closes_at)<=new Date(current[0].opens_at)) return h.json(res,400,{error:'يجب تحديد موعد فتح وإغلاق صالح قبل نشر الامتحان.'});
+      }
       const patch=action==='publish'?{is_published:!!body.value,updated_at:new Date().toISOString()}:{result_mode:body.mode||'manual',results_release_at:body.release_at||null,results_released:!!body.released,updated_at:new Date().toISOString()};
       if (action==='release' && !['immediate','scheduled','manual'].includes(patch.result_mode)) return h.json(res,400,{error:'طريقة نشر النتائج غير صحيحة.'});
       if (action==='release' && patch.result_mode==='scheduled' && (!patch.results_release_at || !Number.isFinite(Date.parse(patch.results_release_at)))) return h.json(res,400,{error:'أدخل تاريخ ووقتًا صحيحين لصدور النتائج.'});
@@ -45,7 +56,7 @@ module.exports = async (req,res) => {
       return h.json(res,200,{ok:true});
     }
     if (action==='program-results') {
-      const exams=await h.db("exams?program_code=eq.trial2026_1&select=id,title,program_slot,opens_at,closes_at,is_published,result_mode,results_release_at,results_released&program_slot=lte.6&order=program_slot.asc");
+      const exams=await h.db("exams?program_code=eq.trial2026_1&select=id,title,questions,program_slot,opens_at,closes_at,is_published,result_mode,results_release_at,results_released&program_slot=lte.6&order=program_slot.asc");
       const byStudent=new Map();
       for(const e of exams||[]){
         const [rows,absences]=await Promise.all([
@@ -58,8 +69,9 @@ module.exports = async (req,res) => {
         }
       }
       const now=Date.now();
-      const allClosed=(exams||[]).length===6&&(exams||[]).every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
-      const allReleased=(exams||[]).length===6&&(exams||[]).every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=now));
+      const validProgram=(exams||[]).length===6&&new Set((exams||[]).map(e=>Number(e.program_slot))).size===6&&(exams||[]).every(e=>Number(e.program_slot)>=1&&Number(e.program_slot)<=6&&Array.isArray(e.questions)&&e.questions.length===40);
+      const allClosed=validProgram&&(exams||[]).every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
+      const allReleased=validProgram&&(exams||[]).every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=now));
       const students=[...byStudent.values()].map(s=>{
         const count=Object.keys(s.scores).length;
         const total=(exams||[]).length===6?Array.from({length:6},(_,i)=>s.scores[i+1]).filter(v=>v!==undefined).length:count;
