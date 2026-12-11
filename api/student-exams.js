@@ -73,22 +73,24 @@ module.exports = async (req,res) => {
       const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
       const submitReceivedAt=Date.now();
       const networkGraceMs=15000;
-      const timeExpired=submitReceivedAt>deadline+networkGraceMs || (exam.program_code==='trial2026_1' && exam.closes_at && submitReceivedAt>new Date(exam.closes_at).getTime()+networkGraceMs);
+      const hardDeadline=exam.program_code==='trial2026_1'&&exam.closes_at?Math.min(deadline,new Date(exam.closes_at).getTime()):deadline;
+      const deadlinePassed=submitReceivedAt>hardDeadline;
+      const timeExpired=submitReceivedAt>hardDeadline+networkGraceMs;
       const validAnswers=(value)=>{
         const out={}; if(!value||typeof value!=='object'||Array.isArray(value))return out;
         for(const [key,val] of Object.entries(value)){const i=Number(key),v=Number(val);if(Number.isInteger(i)&&i>=0&&i<questions.length&&Number.isInteger(v)&&v>=0&&v<4)out[i]=v;}
         return out;
       };
       if(body.action==='save'){
-        if(timeExpired)return h.json(res,409,{error:'انتهى وقت الاختبار. جارٍ اعتماد الإجابات المحفوظة.'});
+        if(deadlinePassed)return h.json(res,409,{error:'انتهى وقت الإجابة. سيتم اعتماد آخر إجابات محفوظة.'});
         const incoming=validAnswers(body.answers);
         const merged={...(sessions[0].saved_answers||{}),...incoming};
         await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saved_answers:merged})});
         return h.json(res,200,{saved:true,saved_count:Object.keys(merged).length});
       }
       const incoming=validAnswers(body.answers);
-      const answers=timeExpired?(sessions[0].saved_answers||{}):{...(sessions[0].saved_answers||{}),...incoming};
-      if(!timeExpired)await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saved_answers:answers})});
+      const answers=deadlinePassed?(sessions[0].saved_answers||{}):{...(sessions[0].saved_answers||{}),...incoming};
+      if(!deadlinePassed)await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saved_answers:answers})});
       let correct=0;
       questions.forEach((q,i)=>{if(Number(answers[i])===Number(q.correct)) correct++;});
       const score=questions.length?Math.round(correct/questions.length*10000)/100:0;
