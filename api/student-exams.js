@@ -6,28 +6,24 @@ module.exports = async (req,res) => {
     if (req.method==='GET') {
       const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released,program_code,program_slot,opens_at,closes_at&order=created_at.desc');
       const safe=(exams||[]).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released,program_code:e.program_code||null,program_slot:e.program_slot||null,opens_at:e.opens_at||null,closes_at:e.closes_at||null}));
-      let done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
+      const done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
+      const absences=await h.db('trial_exam_absences?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,closed_at');
       const sessions=await h.db('exam_sessions?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,started_at');
-      const submittedIds=new Set((done||[]).map(x=>x.exam_id));
-      const studentName=user.user_metadata?.full_name||user.user_metadata?.name||'طالب';
-      for(const e of exams||[]){
-        if(e.program_code==='trial2026_1' && e.closes_at && Date.now()>=new Date(e.closes_at).getTime() && !submittedIds.has(e.id)){
-          const zeroRows=await h.db('exam_results?select=exam_id,score,total_questions,correct_count,submitted_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({exam_id:e.id,student_id:user.id,student_name:studentName,student_email:user.email||'',answers:{},score:0,total_questions:(e.questions||[]).length,correct_count:0})});
-          if(zeroRows?.[0]){done.push(zeroRows[0]);submittedIds.add(e.id);}
-        }
-      }
-      const byId=Object.fromEntries((done||[]).map(x=>[x.exam_id,x]));
+      const absenceResults=(absences||[]).map(x=>({exam_id:x.exam_id,score:0,total_questions:x.total_questions,correct_count:0,submitted_at:x.closed_at,absence:true}));
+      const allDone=[...(done||[]),...absenceResults];
+
+      const byId=Object.fromEntries(allDone.map(x=>[x.exam_id,x]));
       const sessionById=Object.fromEntries((sessions||[]).map(x=>[x.exam_id,x]));
       const visibleResults={},attempts={};
       for (const e of exams||[]) {
         const r=byId[e.id]; if (!r) continue;
         const startedAt=sessionById[e.id]?.started_at||null;
         const durationSeconds=startedAt?Math.max(0,Math.floor((new Date(r.submitted_at).getTime()-new Date(startedAt).getTime())/1000)):null;
-        attempts[e.id]={started_at:startedAt,submitted_at:r.submitted_at,duration_seconds:durationSeconds};
+        attempts[e.id]={started_at:startedAt,submitted_at:r.submitted_at,duration_seconds:durationSeconds,absence:!!r.absence};
         const released=e.results_released || e.result_mode==='immediate' || (e.result_mode==='scheduled' && e.results_release_at && new Date(e.results_release_at)<=new Date());
         if (released) visibleResults[e.id]=r;
       }
-      return h.json(res,200,{exams:safe,submitted:(done||[]).map(x=>x.exam_id),sessions:sessions||[],results:visibleResults,attempts});
+      return h.json(res,200,{exams:safe,submitted:allDone.map(x=>x.exam_id),sessions:sessions||[],results:visibleResults,attempts});
     }
     if (req.method==='POST') {
       const body=h.bodyOf(req);
