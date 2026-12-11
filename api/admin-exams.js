@@ -46,21 +46,7 @@ module.exports = async (req,res) => {
     }
     if (action==='program-results') {
       const exams=await h.db("exams?program_code=eq.trial2026_1&select=id,title,program_slot,opens_at,closes_at,is_published,result_mode,results_release_at,results_released&order=program_slot.asc");
-      const users=[];
-      for(let page=1;page<=100;page++){
-        const r=await fetch(`${h.SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=1000`,{headers:{apikey:h.SERVICE_KEY,Authorization:`Bearer ${h.SERVICE_KEY}`}});
-        const data=await r.json().catch(()=>({}));
-        if(!r.ok)throw new Error(data.msg||data.message||'تعذر جلب قائمة الطلاب.');
-        const batch=Array.isArray(data.users)?data.users:[];
-        users.push(...batch);
-        if(batch.length<1000)break;
-      }
-      const byStudent=new Map(users.filter(u=>u.id).map(u=>[u.id,{
-        student_id:u.id,
-        name:u.user_metadata?.full_name||u.user_metadata?.name||u.email||'طالب',
-        email:u.email||'',
-        scores:{}
-      }]));
+      const byStudent=new Map();
       for(const e of exams||[]){
         const [rows,absences]=await Promise.all([
           h.db('exam_results?exam_id=eq.'+encodeURIComponent(e.id)+'&select=student_id,student_name,student_email,score,submitted_at'),
