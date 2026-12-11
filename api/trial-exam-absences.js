@@ -30,6 +30,7 @@ module.exports=async(req,res)=>{
     let finalized=0,inserted=0;
     for(const exam of exams){
       const questions=Array.isArray(exam.questions)?exam.questions:[];
+      if(questions.length!==40||questions.some(q=>!String(q?.text||'').trim()||!Array.isArray(q.options)||q.options.length!==4||q.options.some(x=>!String(x||'').trim())||!Number.isInteger(q.correct)||q.correct<0||q.correct>3))continue;
       const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(exam.id)+'&select=student_id,started_at,saved_answers');
       const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(exam.id)+'&select=student_id');
       const submitted=new Set((existing||[]).map(r=>r.student_id));
