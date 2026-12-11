@@ -1854,6 +1854,33 @@ function renderAdminExams(main,password,programOnly=false){
   create.style.cssText+='display:block;width:100%;max-width:850px;margin:0 auto 14px;';
   main.appendChild(create);
   const list=inquiryEl('div');main.appendChild(list);
+  const resultsPanel=inquiryEl('div');main.appendChild(resultsPanel);
+  const resultsButton=inquiryButton('📊 عرض نتائج الطلاب والمعدل النهائي',async()=>{
+    resultsButton.disabled=true;resultsPanel.textContent='جارٍ تحميل النتائج...';
+    try{
+      const data=await examAdminCall(password,'program-results');
+      resultsPanel.replaceChildren();
+      const summary=inquiryEl('div',`الامتحانات المغلقة: ${data.all_closed?'نعم':'لا'} • النتائج معلنة: ${data.all_released?'نعم':'لا'} • الطلاب أصحاب النتائج: ${data.students.length}`);
+      summary.style.cssText='margin:12px 0;padding:12px;border:1px solid #c9a24b;border-radius:10px;';
+      resultsPanel.appendChild(summary);
+      const table=document.createElement('div');table.style.cssText='overflow:auto;';
+      const t=document.createElement('table');t.style.cssText='width:100%;border-collapse:collapse;min-width:850px;font-size:13px;';
+      const header=document.createElement('tr');
+      ['اسم الطالب','البريد الإلكتروني','اختبار 1','اختبار 2','اختبار 3','اختبار 4','اختبار 5','اختبار 6','اختبار 7','المعدل'].forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:9px;border:1px solid #c9a24b;background:#172943;color:#e8c977;';header.appendChild(th);});
+      t.appendChild(header);
+      data.students.forEach(student=>{
+        const tr=document.createElement('tr');
+        const values=[student.name,student.email,...Array.from({length:7},(_,i)=>student.scores[i+1]===undefined?'—':Number(student.scores[i+1]).toFixed(2)+'%'),student.average===null?'بانتظار اكتمال البرنامج':Number(student.average).toFixed(2)+'%'];
+        values.forEach(value=>{const td=document.createElement('td');td.textContent=String(value);td.style.cssText='padding:8px;border:1px solid rgba(201,162,75,.45);text-align:center;';tr.appendChild(td);});
+        t.appendChild(tr);
+      });
+      table.appendChild(t);resultsPanel.appendChild(table);
+      if(!data.students.length)resultsPanel.appendChild(inquiryEl('div','لا توجد نتائج مسجلة حتى الآن.'));
+    }catch(e){resultsPanel.textContent=e.message;}
+    finally{resultsButton.disabled=false;}
+  });
+  resultsButton.style.cssText+='width:100%;margin:14px 0;';
+  main.insertBefore(resultsButton,list);
   let programExams=[];
   async function load(){
     list.textContent='جارٍ تحميل الاختبارات...';
