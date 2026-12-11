@@ -1536,7 +1536,7 @@ async function inquiryApi(path, options={}) {
   if (!response.ok) throw new Error(data.error || 'تعذر تنفيذ الطلب');
   return data;
 }
-async function inquirySessionHeaders(extra={}) {
+async async function inquirySessionHeaders(extra={}) {
   const auth = window.tawjihiSupabase?.auth;
   if (!auth?.getSession) throw new Error('تعذر تهيئة تسجيل الدخول. حدّث الصفحة وحاول مجددًا.');
 
