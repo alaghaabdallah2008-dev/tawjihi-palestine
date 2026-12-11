@@ -17,7 +17,8 @@ module.exports = async (req,res) => {
       const duration=Math.max(1,Math.min(600,Number(body.duration_minutes)||30));
       const questions=Array.isArray(body.questions)?body.questions:[];
       if (!title) return h.json(res,400,{error:'أدخل عنوان الاختبار.'});
-      const programCode=String(body.program_code||'').trim();
+      const priorExam=id?await h.db('exams?id=eq.'+encodeURIComponent(id)+'&select=program_code'):null;
+      const programCode=String(body.program_code??priorExam?.[0]?.program_code??'').trim();
       if (!questions.length) return h.json(res,400,{error:'أضف أسئلة الاختبار قبل الحفظ.'});
       if (programCode==='trial2026_1' && questions.length!==40) return h.json(res,400,{error:'يجب أن يحتوي كل امتحان من البرنامج التجريبي 2026 (1) على 40 سؤالاً بالضبط.'});
       if (questions.some(q=>!String(q?.text||'').trim() || !Array.isArray(q.options) || q.options.length!==4 || !Number.isInteger(q.correct) || q.correct<0 || q.correct>3 || q.options.some(x=>!String(x||'').trim()))) return h.json(res,400,{error:'تأكد من أن لكل سؤال نصاً وأربعة خيارات مكتملة وإجابة صحيحة محددة.'});
