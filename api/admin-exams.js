@@ -55,7 +55,12 @@ module.exports = async (req,res) => {
         users.push(...batch);
         if(batch.length<1000)break;
       }
-      const byStudent=new Map();
+      const byStudent=new Map(users.filter(u=>u.id).map(u=>[u.id,{
+        student_id:u.id,
+        name:u.user_metadata?.full_name||u.user_metadata?.name||u.email||'طالب',
+        email:u.email||'',
+        scores:{}
+      }]));
       for(const e of exams||[]){
         const [rows,absences]=await Promise.all([
           h.db('exam_results?exam_id=eq.'+encodeURIComponent(e.id)+'&select=student_id,student_name,student_email,score,submitted_at'),
