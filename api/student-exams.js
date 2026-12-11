@@ -6,8 +6,16 @@ module.exports = async (req,res) => {
     if (req.method==='GET') {
       const exams=await h.db('exams?is_published=eq.true&select=id,title,branch,subject,duration_minutes,questions,created_at,result_mode,results_release_at,results_released,program_code,program_slot,opens_at,closes_at&order=created_at.desc');
       const safe=(exams||[]).map(e=>({id:e.id,title:e.title,branch:e.branch,subject:e.subject,duration_minutes:e.duration_minutes,questions:(e.questions||[]).map(q=>({text:q.text,options:q.options})),result_mode:e.result_mode,results_release_at:e.results_release_at,results_released:e.results_released,program_code:e.program_code||null,program_slot:e.program_slot||null,opens_at:e.opens_at||null,closes_at:e.closes_at||null}));
-      const done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
+      let done=await h.db('exam_results?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,score,total_questions,correct_count,submitted_at');
       const sessions=await h.db('exam_sessions?student_id=eq.'+encodeURIComponent(user.id)+'&select=exam_id,started_at');
+      const submittedIds=new Set((done||[]).map(x=>x.exam_id));
+      const studentName=user.user_metadata?.full_name||user.user_metadata?.name||'طالب';
+      for(const e of exams||[]){
+        if(e.program_code==='trial2026_1' && e.closes_at && Date.now()>=new Date(e.closes_at).getTime() && !submittedIds.has(e.id)){
+          const zeroRows=await h.db('exam_results?select=exam_id,score,total_questions,correct_count,submitted_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({exam_id:e.id,student_id:user.id,student_name:studentName,student_email:user.email||'',answers:{},score:0,total_questions:(e.questions||[]).length,correct_count:0})});
+          if(zeroRows?.[0]){done.push(zeroRows[0]);submittedIds.add(e.id);}
+        }
+      }
       const byId=Object.fromEntries((done||[]).map(x=>[x.exam_id,x]));
       const sessionById=Object.fromEntries((sessions||[]).map(x=>[x.exam_id,x]));
       const visibleResults={},attempts={};
