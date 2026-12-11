@@ -37,7 +37,7 @@ module.exports = async (req,res) => {
       if (!exam) return h.json(res,404,{error:'الاختبار غير متاح حالياً.'});
       if(exam.program_code==='trial2026_1'){
         const now=Date.now(),opens=Date.parse(exam.opens_at||''),closes=Date.parse(exam.closes_at||'');
-        if(!Number.isFinite(opens)||!Number.isFinite(closes)||now<opens||now>=closes) return h.json(res,403,{error:now<opens?'لم يحن موعد فتح هذا الامتحان بعد.':'انتهى موعد الامتحان وتم إغلاقه.'});
+        if(!Number.isFinite(opens)||!Number.isFinite(closes)||now<opens || (body.action==='start' && now>=closes)) return h.json(res,403,{error:now<opens?'لم يحن موعد فتح هذا الامتحان بعد.':'انتهى موعد الامتحان وتم إغلاقه.'});
       }
       if (body.action==='start') {
         const prior=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
@@ -48,7 +48,7 @@ module.exports = async (req,res) => {
       const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
       if (!sessions?.length) return h.json(res,400,{error:'ابدأ الاختبار أولاً.'});
       const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
-      const timeExpired=Date.now()>=deadline;
+      const timeExpired=Date.now()>=deadline || (exam.program_code==='trial2026_1' && exam.closes_at && Date.now()>=new Date(exam.closes_at).getTime());
       const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id');
       if (existing?.length) return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار.'});
       const questions=Array.isArray(exam.questions)?exam.questions:[];
