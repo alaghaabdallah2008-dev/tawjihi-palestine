@@ -9,10 +9,9 @@ alter table public.exams
 
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'exams_program_slot_range') then
-    alter table public.exams add constraint exams_program_slot_range
-      check (program_slot is null or program_slot between 1 and 7);
-  end if;
+  alter table public.exams drop constraint if exists exams_program_slot_range;
+  alter table public.exams add constraint exams_program_slot_range
+    check (program_slot is null or program_slot between 1 and 8);
 end $$;
 
 create unique index if not exists exams_trial_program_slot_unique
