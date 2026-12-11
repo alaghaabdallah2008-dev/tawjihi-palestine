@@ -2029,9 +2029,10 @@ async function examStudentProfileCall(method='GET',body=null){
   return inquiryApi('/api/trial-student-profile',{method,headers,...(body?{body:JSON.stringify(body)}:{})});
 }
 async function renderStudentExams(main){
+  let data;
   try{
-    const profileData=await examStudentProfileCall('GET');
-    if(!profileData.profile?.full_name){
+    data=await examStudentCall('GET');
+    if(!data.profile?.full_name){
       main.replaceChildren();
       const gateTitle=inquiryEl('div','تسجيل الاسم الرباعي','page-title');
       const gateCard=examPanelCard();
@@ -2066,7 +2067,6 @@ async function renderStudentExams(main){
   const status=inquiryEl('div');main.appendChild(status);
   const list=inquiryEl('div');main.appendChild(list);
   try{
-    const data=await examStudentCall('GET');
     const submitted=new Set(data.submitted||[]);
     if(!data.exams?.length){list.appendChild(inquiryEl('div','لا توجد امتحانات منشورة حاليًا.','placeholder'));return;}
     data.exams.forEach(ex=>{
