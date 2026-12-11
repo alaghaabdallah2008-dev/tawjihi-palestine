@@ -2013,7 +2013,8 @@ async function renderStudentExams(main){
     card.appendChild(inquiryEl('p','المدة المحددة: '+ex.duration_minutes+' دقيقة. يسمح بتقديم محاولة واحدة فقط. عند انتهاء الوقت سيتم تسليم إجاباتك تلقائيًا.'));
 
     const durationMs=Math.max(1,Number(ex.duration_minutes)||30)*60000;
-    const deadline=startedAt+durationMs;
+    const scheduleDeadline=ex.program_code==='trial2026_1'&&ex.closes_at?Date.parse(ex.closes_at):Infinity;
+    const deadline=Math.min(startedAt+durationMs,Number.isFinite(scheduleDeadline)?scheduleDeadline:Infinity);
     const timer=inquiryEl('div');
     timer.setAttribute('role','timer');
     timer.setAttribute('aria-live','off');
