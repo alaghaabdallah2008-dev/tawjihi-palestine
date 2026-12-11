@@ -50,3 +50,28 @@ create table if not exists public.trial_exam_certificates (
 );
 create index if not exists trial_exam_certificates_code_idx on public.trial_exam_certificates(certificate_code);
 alter table public.trial_exam_certificates enable row level security;
+
+-- Enable Supabase's scheduler and HTTP client for automatic absence recording.
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+
+-- IMPORTANT:
+-- Replace the placeholder below with a long random secret.
+-- Use that exact same value as the Vercel Production environment variable CRON_SECRET.
+-- Run this secret-creation statement only once.
+select vault.create_secret('REPLACE_WITH_A_LONG_RANDOM_SECRET', 'trial_exam_cron_secret');
+
+-- Runs every five minutes, independent of students visiting the website.
+select cron.schedule(
+  'trial-exam-absences-every-five-minutes',
+  '*/5 * * * *',
+  $$
+    select net.http_get(
+      url := 'https://tawjihipalestine.vercel.app/api/trial-exam-absences',
+      headers := jsonb_build_object(
+        'Authorization',
+        'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'trial_exam_cron_secret' limit 1)
+      )
+    );
+  $$
+);
