@@ -28,8 +28,9 @@ module.exports = async (req,res) => {
         if (released) visibleResults[e.id]=r;
       }
       const programExams=(exams||[]).filter(e=>e.program_code==='trial2026_1'&&Number(e.program_slot)>=1&&Number(e.program_slot)<=6);
-      const programClosed=programExams.length===6&&programExams.every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
-      const programReleased=programExams.length===6&&programExams.every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=Date.now()));
+      const validProgram=programExams.length===6&&new Set(programExams.map(e=>Number(e.program_slot))).size===6&&programExams.every(e=>Array.isArray(e.questions)&&e.questions.length===40);
+      const programClosed=validProgram&&programExams.every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
+      const programReleased=validProgram&&programExams.every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=Date.now()));
       const programComplete=programClosed&&programReleased&&programExams.every(e=>byId[e.id]);
       return h.json(res,200,{exams:safe,profile:profiles?.[0]?{full_name:profiles[0].full_name}:null,submitted:allDone.map(x=>x.exam_id),sessions:sessions||[],results:visibleResults,attempts,certificate_ready:programComplete});
     }
