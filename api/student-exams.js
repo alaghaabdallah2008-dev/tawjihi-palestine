@@ -77,11 +77,6 @@ module.exports = async (req,res) => {
       const incoming=validAnswers(body.answers);
       const answers=timeExpired?(sessions[0].saved_answers||{}):{...(sessions[0].saved_answers||{}),...incoming};
       if(!timeExpired)await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({saved_answers:answers})});
-      const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
-      const submitReceivedAt=Date.now();
-      // Small server-side grace for the automatic submit request to reach the API after the browser timer fires.
-      const networkGraceMs=15000;
-      const timeExpired=submitReceivedAt>deadline+networkGraceMs || (exam.program_code==='trial2026_1' && exam.closes_at && submitReceivedAt>new Date(exam.closes_at).getTime()+networkGraceMs);
       let correct=0;
       questions.forEach((q,i)=>{if(Number(answers[i])===Number(q.correct)) correct++;});
       const score=questions.length?Math.round(correct/questions.length*10000)/100:0;
