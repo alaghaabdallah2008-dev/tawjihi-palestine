@@ -1865,7 +1865,7 @@ function examLabel(text){const l=inquiryEl('label',text);l.style.cssText='displa
 function renderAdminExams(main,password,programOnly=false){
   const title=inquiryEl('div',programOnly?'إنشاء الاختبارات التجريبية 2026 (1)':'إدارة الاختبارات','page-title');main.appendChild(title);
   const status=inquiryEl('div');main.appendChild(status);
-  const create=inquiryButton(programOnly?'＋ إعداد امتحان من الامتحانات الثمانية':'＋ إنشاء اختبار جديد',()=>showForm());
+  const create=inquiryButton(programOnly?'＋ إعداد امتحان من الامتحانات الستة':'＋ إنشاء اختبار جديد',()=>showForm());
   create.style.cssText+='display:block;width:100%;max-width:850px;margin:0 auto 14px;';
   main.appendChild(create);
   const list=inquiryEl('div');main.appendChild(list);
@@ -1887,12 +1887,12 @@ function renderAdminExams(main,password,programOnly=false){
       const t=document.createElement('table');t.style.cssText='width:100%;border-collapse:collapse;min-width:850px;font-size:13px;';
       const header=document.createElement('tr');
       const programExams=[...(data.exams||[])].sort((a,b)=>Number(a.program_slot)-Number(b.program_slot));
-      const labels=['اسم الطالب','البريد الإلكتروني',...Array.from({length:8},(_,i)=>{const ex=programExams.find(x=>Number(x.program_slot)===i+1);return ex?(ex.subject||ex.title||('الامتحان '+(i+1))):('الامتحان '+(i+1));}),'المعدل'];
+      const labels=['اسم الطالب','البريد الإلكتروني',...Array.from({length:6},(_,i)=>{const ex=programExams.find(x=>Number(x.program_slot)===i+1);return ex?(ex.subject||ex.title||('الامتحان '+(i+1))):('الامتحان '+(i+1));}),'المعدل'];
       labels.forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:9px;border:1px solid #c9a24b;background:#172943;color:#e8c977;';header.appendChild(th);});
       t.appendChild(header);
       data.students.forEach(student=>{
         const tr=document.createElement('tr');
-        const values=[student.name,student.email,...Array.from({length:8},(_,i)=>student.scores[i+1]===undefined?'—':Number(student.scores[i+1]).toFixed(2)+'%'),student.average===null?'بانتظار اكتمال البرنامج':Number(student.average).toFixed(2)+'%'];
+        const values=[student.name,student.email,...Array.from({length:6},(_,i)=>student.scores[i+1]===undefined?'—':Number(student.scores[i+1]).toFixed(2)+'%'),student.average===null?'بانتظار اكتمال البرنامج':Number(student.average).toFixed(2)+'%'];
         values.forEach(value=>{const td=document.createElement('td');td.textContent=String(value);td.style.cssText='padding:8px;border:1px solid rgba(201,162,75,.45);text-align:center;';tr.appendChild(td);});
         t.appendChild(tr);
       });
@@ -1939,7 +1939,7 @@ function renderAdminExams(main,password,programOnly=false){
     const branchInput=examInput('الفرع (علمي / أدبي / ...)',ex?.branch||'');
     const subjectInput=examInput('المادة',ex?.subject||'');
     const durationInput=examInput('المدة بالدقائق',ex?.duration_minutes||30,'number');
-    const slotInput=examInput('رقم الامتحان من 1 إلى 8',ex?.program_slot||(programExams.filter(x=>x.program_code==='trial2026_1').length+1),'number');
+    const slotInput=examInput('رقم الامتحان من 1 إلى 6',ex?.program_slot||(programExams.filter(x=>x.program_code==='trial2026_1').length+1),'number');
     const openInput=examInput('موعد فتح الامتحان',ex?.opens_at?(()=>{const d=new Date(ex.opens_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
     const closeInput=examInput('موعد إغلاق الامتحان',ex?.closes_at?(()=>{const d=new Date(ex.closes_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);})():'','datetime-local');
     openInput.style.direction=closeInput.style.direction='ltr';openInput.style.colorScheme=closeInput.style.colorScheme='dark';
