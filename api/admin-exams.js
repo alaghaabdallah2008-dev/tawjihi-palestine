@@ -44,6 +44,39 @@ module.exports = async (req,res) => {
       await h.db('exams?id=eq.'+id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(patch)});
       return h.json(res,200,{ok:true});
     }
+    if (action==='program-results') {
+      const exams=await h.db("exams?program_code=eq.trial2026_1&select=id,title,program_slot,opens_at,closes_at,is_published,result_mode,results_release_at,results_released&order=program_slot.asc");
+      const users=[];
+      for(let page=1;page<=100;page++){
+        const r=await fetch(`${h.SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=1000`,{headers:{apikey:h.SERVICE_KEY,Authorization:`Bearer ${h.SERVICE_KEY}`}});
+        const data=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(data.msg||data.message||'تعذر جلب قائمة الطلاب.');
+        const batch=Array.isArray(data.users)?data.users:[];
+        users.push(...batch);
+        if(batch.length<1000)break;
+      }
+      const byStudent=new Map();
+      for(const e of exams||[]){
+        const [rows,absences]=await Promise.all([
+          h.db('exam_results?exam_id=eq.'+encodeURIComponent(e.id)+'&select=student_id,student_name,student_email,score,submitted_at'),
+          h.db('trial_exam_absences?exam_id=eq.'+encodeURIComponent(e.id)+'&select=student_id,student_name,student_email,score,closed_at')
+        ]);
+        for(const r of [...(rows||[]),...(absences||[])]){
+          if(!byStudent.has(r.student_id))byStudent.set(r.student_id,{student_id:r.student_id,name:r.student_name||'طالب',email:r.student_email||'',scores:{}});
+          byStudent.get(r.student_id).scores[e.program_slot]=Number(r.score)||0;
+        }
+      }
+      const now=Date.now();
+      const allClosed=(exams||[]).length===7&&(exams||[]).every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
+      const allReleased=(exams||[]).length===7&&(exams||[]).every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=now));
+      const students=[...byStudent.values()].map(s=>{
+        const count=Object.keys(s.scores).length;
+        const total=(exams||[]).length===7?Array.from({length:7},(_,i)=>s.scores[i+1]).filter(v=>v!==undefined).length:count;
+        const average=allClosed&&allReleased&&total===7?Math.round(Array.from({length:7},(_,i)=>Number(s.scores[i+1]||0)).reduce((a,b)=>a+b,0)/7*100)/100:null;
+        return {...s,completed_count:count,average,certificate_ready:average!==null};
+      }).sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar'));
+      return h.json(res,200,{exams:exams||[],students,all_closed:allClosed,all_released:allReleased});
+    }
     if (action==='results') {
       const id=encodeURIComponent(String(body.id||''));
       const rows=await h.db('exam_results?exam_id=eq.'+id+'&select=id,student_id,student_name,student_email,score,total_questions,correct_count,submitted_at&order=submitted_at.desc');
