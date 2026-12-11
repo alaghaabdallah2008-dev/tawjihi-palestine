@@ -43,6 +43,8 @@ module.exports=async(req,res)=>{
         return now>=deadline+15000;
       });
       for(const s of dueSessions){
+        const personalDeadline=new Date(s.started_at).getTime()+durationMs;
+        const effectiveDeadline=Number.isFinite(closeMs)?Math.min(personalDeadline,closeMs):personalDeadline;
         const saved=s.saved_answers&&typeof s.saved_answers==='object'&&!Array.isArray(s.saved_answers)?s.saved_answers:{};
         const answers={};
         for(const [key,value] of Object.entries(saved)){
@@ -52,7 +54,7 @@ module.exports=async(req,res)=>{
         let correct=0;
         questions.forEach((q,i)=>{if(Number(answers[i])===Number(q.correct))correct++;});
         const user=usersById.get(s.student_id);
-        const row={exam_id:exam.id,student_id:s.student_id,student_name:user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email||'طالب',student_email:user?.email||'',answers,score:questions.length?Math.round(correct/questions.length*10000)/100:0,total_questions:questions.length,correct_count:correct};
+        const row={exam_id:exam.id,student_id:s.student_id,student_name:user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email||'طالب',student_email:user?.email||'',answers,score:questions.length?Math.round(correct/questions.length*10000)/100:0,total_questions:questions.length,correct_count:correct,submitted_at:new Date(effectiveDeadline).toISOString()};
         const created=await h.db('exam_results?on_conflict=exam_id,student_id&select=student_id',{
           method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
           body:JSON.stringify(row)
