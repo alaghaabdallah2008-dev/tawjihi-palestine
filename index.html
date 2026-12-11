@@ -1953,12 +1953,12 @@ function renderAdminExams(main,password){
         const saved=await examAdminCall(password,'save',payload);
         await examAdminCall(password,'release',{id:ex?.id||saved.exam?.id,mode:mode.value,release_at:releaseDate?releaseDate.toISOString():null,released:released.checked});
         inquiryStatus(formStatus,'تم حفظ الاختبار وإعدادات النتائج.');
-        renderAdminExams(main,password,programOnly);
+        renderAdminExams(main,password);
       }catch(e){inquiryStatus(formStatus,e.message,true);}
       finally{save.disabled=false;}
     });
     save.style.cssText+='width:100%;margin-top:12px;';
-    const cancel=inquiryButton('إلغاء',()=>renderAdminExams(main,password,programOnly));cancel.style.cssText+='width:100%;margin-top:8px;background:#334155;color:#fff;';
+    const cancel=inquiryButton('إلغاء',()=>renderAdminExams(main,password));cancel.style.cssText+='width:100%;margin-top:8px;background:#334155;color:#fff;';
     form.append(save,cancel);main.appendChild(form);form.scrollIntoView({behavior:'smooth',block:'start'});
   }
   load();
