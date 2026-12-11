@@ -11,12 +11,11 @@ alter table public.exams
 update public.exams set is_published = false, program_code = 'retired_trial2026_1', program_slot = null
 where program_code = 'trial2026_1' and program_slot in (7, 8);
 
-do $
-begin
+do $$begin
   alter table public.exams drop constraint if exists exams_program_slot_range;
   alter table public.exams add constraint exams_program_slot_range
     check (program_slot is null or program_slot between 1 and 6);
-end $;
+end $$;
 
 create unique index if not exists exams_trial_program_slot_unique
   on public.exams(program_code, program_slot)
