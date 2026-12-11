@@ -52,7 +52,10 @@ module.exports = async (req,res) => {
       const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
       if (!sessions?.length) return h.json(res,400,{error:'ابدأ الاختبار أولاً.'});
       const deadline=new Date(sessions[0].started_at).getTime()+Number(exam.duration_minutes)*60000;
-      const timeExpired=Date.now()>=deadline || (exam.program_code==='trial2026_1' && exam.closes_at && Date.now()>=new Date(exam.closes_at).getTime());
+      const submitReceivedAt=Date.now();
+      // Small server-side grace for the automatic submit request to reach the API after the browser timer fires.
+      const networkGraceMs=15000;
+      const timeExpired=submitReceivedAt>deadline+networkGraceMs || (exam.program_code==='trial2026_1' && exam.closes_at && submitReceivedAt>new Date(exam.closes_at).getTime()+networkGraceMs);
       const existing=await h.db('exam_results?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=id');
       if (existing?.length) return h.json(res,409,{error:'سبق وقدّمت هذا الاختبار.'});
       const questions=Array.isArray(exam.questions)?exam.questions:[];
