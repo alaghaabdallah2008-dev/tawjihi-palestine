@@ -1529,7 +1529,7 @@ function inquiryField(el) {
   el.style.cssText = 'width:100%;padding:12px;border:1px solid rgba(201,162,75,.4);border-radius:10px;background:#0b1728;color:#fff;font-family:inherit;box-sizing:border-box;margin:7px 0;';
   return el;
 }
-async async function inquiryApi(path, options={}) {
+async function inquiryApi(path, options={}) {
   const response = await fetch(path, options);
   let data = {};
   try { data = await response.json(); } catch (_) {}
@@ -1584,7 +1584,7 @@ function inquiryPutFile(url,file,onProgress) {
     xhr.send(file);
   });
 }
-async async function inquiryUpload(file, conversationId, headers, onProgress) {
+async function inquiryUpload(file, conversationId, headers, onProgress) {
   inquiryFileInfo(file);
   const signed = await inquiryApi('/api/student-inquiries?action=upload-url', {
     method:'POST', headers:{...headers,'Content-Type':'application/json'},
@@ -1828,7 +1828,7 @@ async function renderAdminInquiries(main, password) {
 function examAdminCall(password, action, data={}) {
   return inquiryApi('/api/admin-exams',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,action,...data})});
 }
-async async function examStudentCall(method='GET', body=null) {
+async function examStudentCall(method='GET', body=null) {
   const headers=await inquirySessionHeaders();
   if(body) headers['Content-Type']='application/json';
   return inquiryApi('/api/student-exams',{method,headers,...(body?{body:JSON.stringify(body)}:{})});
