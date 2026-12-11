@@ -1908,8 +1908,8 @@ function renderAdminExams(main,password,programOnly=false){
     list.textContent='جارٍ تحميل الاختبارات...';
     try{
       const data=await examAdminCall(password,'list');list.replaceChildren();
-      programExams=data.exams||[];
-      const visibleExams=(data.exams||[]).filter(ex=>programOnly?ex.program_code==='trial2026_1':!ex.program_code);
+      programExams=(data.exams||[]).filter(ex=>ex.program_code==='trial2026_1'&&Number(ex.program_slot)>=1&&Number(ex.program_slot)<=6);
+      const visibleExams=(data.exams||[]).filter(ex=>programOnly?(ex.program_code==='trial2026_1'&&Number(ex.program_slot)>=1&&Number(ex.program_slot)<=6):!ex.program_code);
       if(!visibleExams.length){list.appendChild(inquiryEl('div',programOnly?'لم يتم إعداد امتحانات البرنامج بعد.':'لا توجد اختبارات حتى الآن.','placeholder'));return;}
       visibleExams.forEach(ex=>{
         const card=examPanelCard();
