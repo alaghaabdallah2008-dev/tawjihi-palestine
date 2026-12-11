@@ -47,7 +47,11 @@ module.exports = async (req,res) => {
       }
       if(exam.program_code==='trial2026_1'){
         const now=Date.now(),opens=Date.parse(exam.opens_at||''),closes=Date.parse(exam.closes_at||'');
-        if(!Number.isFinite(opens)||!Number.isFinite(closes)||now<opens || (body.action==='start' && now>=closes)) return h.json(res,403,{error:now<opens?'لم يحن موعد فتح هذا الامتحان بعد.':'انتهى موعد الامتحان وتم إغلاقه.'});
+        if(!Number.isFinite(opens)||!Number.isFinite(closes)||now<opens) return h.json(res,403,{error:'لم يحن موعد فتح هذا الامتحان بعد.'});
+        if(body.action==='start'&&now>=closes){
+          const resumable=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at');
+          if(!resumable?.length)return h.json(res,403,{error:'انتهى موعد الامتحان وتم إغلاقه.'});
+        }
       }
       if (body.action==='start') {
         const prior=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at,saved_answers');
