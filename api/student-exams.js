@@ -40,6 +40,10 @@ module.exports = async (req,res) => {
       const exam=exams?.[0];
       if (!exam) return h.json(res,404,{error:'الاختبار غير متاح حالياً.'});
       if(exam.program_code==='trial2026_1'){
+        const profile=await h.db('trial_exam_student_profiles?student_id=eq.'+encodeURIComponent(user.id)+'&select=full_name');
+        if(!profile?.[0]?.full_name)return h.json(res,403,{error:'أكمل تسجيل اسمك الرباعي أولاً من قائمة الامتحانات.'});
+      }
+      if(exam.program_code==='trial2026_1'){
         const now=Date.now(),opens=Date.parse(exam.opens_at||''),closes=Date.parse(exam.closes_at||'');
         if(!Number.isFinite(opens)||!Number.isFinite(closes)||now<opens || (body.action==='start' && now>=closes)) return h.json(res,403,{error:now<opens?'لم يحن موعد فتح هذا الامتحان بعد.':'انتهى موعد الامتحان وتم إغلاقه.'});
       }
