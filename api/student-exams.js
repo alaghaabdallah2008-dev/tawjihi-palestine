@@ -23,7 +23,7 @@ module.exports = async (req,res) => {
         const released=e.results_released || e.result_mode==='immediate' || (e.result_mode==='scheduled' && e.results_release_at && new Date(e.results_release_at)<=new Date());
         if (released) visibleResults[e.id]=r;
       }
-      const programExams=(exams||[]).filter(e=>e.program_code==='trial2026_1');
+      const programExams=(exams||[]).filter(e=>e.program_code==='trial2026_1'&&Number(e.program_slot)>=1&&Number(e.program_slot)<=6);
       const programClosed=programExams.length===6&&programExams.every(e=>e.closes_at&&Date.now()>=Date.parse(e.closes_at));
       const programReleased=programExams.length===6&&programExams.every(e=>e.results_released||e.result_mode==='immediate'||(e.result_mode==='scheduled'&&e.results_release_at&&Date.parse(e.results_release_at)<=Date.now()));
       const programComplete=programClosed&&programReleased&&programExams.every(e=>byId[e.id]);
