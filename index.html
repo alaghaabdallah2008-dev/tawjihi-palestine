@@ -1869,9 +1869,14 @@ function renderAdminExams(main,password,programOnly=false){
   create.style.cssText+='display:block;width:100%;max-width:850px;margin:0 auto 14px;';
   main.appendChild(create);
   const list=inquiryEl('div');main.appendChild(list);
-  const resultsPanel=inquiryEl('div');main.appendChild(resultsPanel);
   const resultsButton=inquiryButton('📊 عرض نتائج الطلاب والمعدل النهائي',async()=>{
-    resultsButton.disabled=true;resultsPanel.textContent='جارٍ تحميل النتائج...';
+    main.replaceChildren();
+    const back=inquiryButton('← العودة إلى قائمة الاختبارات',()=>renderAdminExams(main,password,programOnly));
+    back.style.cssText+='margin-bottom:12px;';
+    main.appendChild(back);
+    main.appendChild(inquiryEl('div','الطلاب الذين قدموا ومعدلهم النهائي','page-title'));
+    const resultsPanel=inquiryEl('div');main.appendChild(resultsPanel);
+    resultsPanel.textContent='جارٍ تحميل النتائج...';
     try{
       const data=await examAdminCall(password,'program-results');
       resultsPanel.replaceChildren();
@@ -1922,6 +1927,12 @@ function renderAdminExams(main,password,programOnly=false){
     }catch(e){list.textContent=e.message;}
   }
   function showForm(ex=null){
+    main.replaceChildren();
+    const back=inquiryButton('← العودة إلى قائمة الاختبارات',()=>renderAdminExams(main,password,programOnly));
+    back.style.cssText+='margin-bottom:12px;';
+    main.appendChild(back);
+    main.appendChild(inquiryEl('div',ex?'تعديل الاختبار':'إنشاء اختبار جديد','page-title'));
+    const formStatus=inquiryEl('div');main.appendChild(formStatus);
     const form=examPanelCard();form.style.margin='12px auto 20px';
     form.appendChild(inquiryEl('h3',ex?'تعديل الاختبار':'إنشاء اختبار')); 
     const titleInput=examInput('عنوان الاختبار',ex?.title||(programOnly?'الامتحان التجريبي 2026 - '+(programExams.filter(x=>x.program_code==='trial2026_1').length+1):''));
@@ -1980,13 +1991,14 @@ function renderAdminExams(main,password,programOnly=false){
         const releaseDate=release.value?new Date(release.value):null;
         if(releaseDate&&!Number.isFinite(releaseDate.getTime()))throw new Error('موعد صدور النتائج غير صالح.');
         await examAdminCall(password,'release',{id:ex?.id||saved.exam?.id,mode:mode.value,release_at:releaseDate?releaseDate.toISOString():null,released:released.checked});
-        form.remove();inquiryStatus(status,'تم حفظ الاختبار وإعدادات النتائج.');await load();
-      }catch(e){inquiryStatus(status,e.message,true);}
+        inquiryStatus(formStatus,'تم حفظ الاختبار وإعدادات النتائج.');
+        renderAdminExams(main,password,programOnly);
+      }catch(e){inquiryStatus(formStatus,e.message,true);}
       finally{save.disabled=false;}
     });
     save.style.cssText+='width:100%;margin-top:12px;';
-    const cancel=inquiryButton('إلغاء',()=>form.remove());cancel.style.cssText+='width:100%;margin-top:8px;background:#334155;color:#fff;';
-    form.append(save,cancel);main.insertBefore(form,create.nextSibling);form.scrollIntoView({behavior:'smooth',block:'start'});
+    const cancel=inquiryButton('إلغاء',()=>renderAdminExams(main,password,programOnly));cancel.style.cssText+='width:100%;margin-top:8px;background:#334155;color:#fff;';
+    form.append(save,cancel);main.appendChild(form);form.scrollIntoView({behavior:'smooth',block:'start'});
   }
   load();
 }
