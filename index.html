@@ -2021,6 +2021,30 @@ async function renderStudentExams(main){
       }
       list.appendChild(card);
     });
+    if(data.certificate_ready){
+      const certCard=examPanelCard();
+      certCard.appendChild(inquiryEl('h3','🎓 شهادة برنامج الاختبارات التجريبية 2026 (1)'));
+      certCard.appendChild(inquiryEl('p','اكتملت الامتحانات وأُعلنت النتائج. يمكنك الآن إصدار شهادة الإنجاز بالمعدل النهائي.'));
+      const certButton=inquiryButton('إصدار الشهادة وفتح نسخة قابلة للطباعة PDF',async()=>{
+        const popup=window.open('about:blank','_blank');
+        if(!popup){inquiryStatus(status,'اسمح بالنوافذ المنبثقة للموقع حتى نعرض الشهادة.',true);return;}
+        certButton.disabled=true;
+        try{
+          const headers=await inquirySessionHeaders();headers['Content-Type']='application/json';
+          const response=await fetch('/api/trial-certificates',{method:'POST',headers,body:'{}'});
+          const result=await response.json();if(!response.ok||!result.certificate)throw new Error(result.error||'تعذر إصدار الشهادة.');
+          const c=result.certificate;
+          const safeName=String(c.name||'طالب').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+          const verify=location.origin+'/api/trial-certificates?code='+encodeURIComponent(c.code);
+          popup.document.open();
+          popup.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>شهادة إنجاز - Tawjihi Palestine</title><style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;background:#f1f3f6;color:#172943;margin:0;padding:24px}.sheet{min-height:180mm;background:#fff;border:10px double #c9a24b;padding:35px;text-align:center}.brand{font-size:20px;font-weight:bold}.line{height:2px;background:#c9a24b;margin:18px auto;width:70%}h1{font-size:36px;margin:22px 0}h2{font-size:28px;color:#9a7629;margin:24px 0}.desc{font-size:19px;line-height:2}.score{font-size:38px;color:#9a7629;font-weight:bold;margin:14px}.foot{display:flex;justify-content:space-between;align-items:end;margin-top:32px;font-size:13px}.print{margin:16px auto;padding:12px 24px;background:#172943;color:#fff;border:0;border-radius:8px;font-size:16px;cursor:pointer}@media print{body{padding:0;background:#fff}.print{display:none}}</style><body><section class="sheet"><div class="brand">Tawjihi Palestine</div><div class="line"></div><h1>شهادة إنجاز</h1><div class="desc">تشهد منصة Tawjihi Palestine بأن الطالب/ة</div><h2>${safeName}</h2><div class="desc">قد أتم/ت برنامج الاختبارات التجريبية 2026 (1)</div><div class="desc">بمعدل مئوي نهائي</div><div class="score">${Number(c.average).toFixed(2)}%</div><div class="foot"><div>تاريخ الإصدار: ${new Date(c.issued_at).toLocaleDateString('ar')}</div><div>رقم الشهادة: ${c.code}<br>التحقق من الشهادة:<br>${verify}</div><div>إدارة المنصة<br>Tawjihi Palestine</div></div></section><button class="print" onclick="window.print()">طباعة / حفظ PDF</button></body></html>`);
+          popup.document.close();
+        }catch(e){popup.close();inquiryStatus(status,e.message,true);}
+        finally{certButton.disabled=false;}
+      });
+      certButton.style.cssText+='width:100%;margin-top:12px;';
+      certCard.appendChild(certButton);list.appendChild(certCard);
+    }
   }catch(e){inquiryStatus(status,e.message,true);}
 
   async function startExam(ex,card){
