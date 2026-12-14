@@ -32,19 +32,26 @@ function passwordMatches(password, stored) {
     return false;
   }
 }
-async function adminAllowed(password) {
+async function adminIdentity(password) {
   const value = String(password || '').trim();
-  if (!value) return false;
+  if (!value) return null;
   const master = String(process.env.ADMIN_PASSWORD || '').trim();
   const owner = String(process.env.OWNER_ADMIN_PASSWORD || '').trim();
-  if (owner && value === owner) return true;
-  if (!owner && master && value === master) return true;
+
+  // The primary owner/master password always identifies the platform owner.
+  if (owner && value === owner) return {label:'عبدالله', isPrimary:true};
+  if (!owner && master && value === master) return {label:'عبدالله', isPrimary:true};
+
   try {
-    const rows = await db('admin_passwords?select=password_hash&is_active=eq.true');
-    return (rows || []).some(row => passwordMatches(value, row.password_hash));
+    const rows = await db('admin_passwords?select=label,password_hash&is_active=eq.true');
+    const matched = (rows || []).find(row => passwordMatches(value, row.password_hash));
+    return matched ? {label:String(matched.label || 'مشرف'), isPrimary:false} : null;
   } catch (_) {
-    return false;
+    return null;
   }
+}
+async function adminAllowed(password) {
+  return !!(await adminIdentity(password));
 }
 function ownerAllowed(password) {
   const saved = String(process.env.OWNER_ADMIN_PASSWORD || '').trim();
@@ -144,4 +151,4 @@ async function signedDownload(path) {
   if (!signed) throw new Error('تعذر إنشاء رابط المرفق.');
   return signed.startsWith('http') ? signed : `${SUPABASE_URL}/storage/v1${signed}`;
 }
-module.exports = {json,bodyOf,adminAllowed,ownerAllowed,passwordHash,passwordMatches,studentFromRequest,db,storage,validFile,safeStoragePath,conversation,studentOwnsConversation,addMessage,signedDownload,requireConfig,SUPABASE_URL,SERVICE_KEY,PUBLIC_KEY,BUCKET};
+module.exports = {json,bodyOf,adminAllowed,adminIdentity,ownerAllowed,passwordHash,passwordMatches,studentFromRequest,db,storage,validFile,safeStoragePath,conversation,studentOwnsConversation,addMessage,signedDownload,requireConfig,SUPABASE_URL,SERVICE_KEY,PUBLIC_KEY,BUCKET};
