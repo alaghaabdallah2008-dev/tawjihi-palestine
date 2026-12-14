@@ -2101,9 +2101,8 @@ async function renderStudentExams(main){
     }
     function scheduleDraftSave(){
       if(finished||sending)return;
-      if(saveTimer)clearTimeout(saveTimer);
-      saveIndicator.textContent='سيتم حفظ التغييرات تلقائياً...';
-      saveTimer=setTimeout(()=>{saveTimer=null;persistDraft().catch(()=>{saveIndicator.textContent='تعذر الحفظ مؤقتاً؛ ستتم المحاولة مجدداً.';});},450);
+      saveIndicator.textContent='جارٍ حفظ التغييرات تلقائياً...';
+      persistDraft().catch(()=>{saveIndicator.textContent='تعذر الحفظ مؤقتاً؛ ستتم المحاولة مجدداً.';});
     }
     form.addEventListener('change',scheduleDraftSave);
     function updateTimer(){
