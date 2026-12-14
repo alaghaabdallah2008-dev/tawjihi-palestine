@@ -2050,11 +2050,11 @@ async function renderStudentExams(main){
     const timer=inquiryEl('div');
     timer.setAttribute('role','timer');
     timer.setAttribute('aria-live','off');
-    timer.style.cssText='position:fixed;top:12px;left:12px;z-index:9999;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 10px;margin:0;border:1px solid #c9a24b;border-radius:10px;background:rgba(16,26,46,.96);box-shadow:0 4px 14px rgba(0,0,0,.28);color:#e8c977;font-size:15px;font-weight:900;direction:rtl;';
+    timer.style.cssText='position:fixed;top:10px;left:10px;z-index:9999;display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 7px;margin:0;border:1px solid #c9a24b;border-radius:7px;background:rgba(16,26,46,.96);box-shadow:0 2px 8px rgba(0,0,0,.22);color:#e8c977;font-size:12px;font-weight:800;direction:rtl;';
     const timerLabel=inquiryEl('span','الوقت المتبقي');
-    timerLabel.style.cssText='font-size:10px;font-weight:700;opacity:.85;';
+    timerLabel.style.cssText='font-size:9px;font-weight:700;opacity:.85;';
     const timerValue=inquiryEl('span','--:--');
-    timerValue.style.cssText='font-size:15px;font-variant-numeric:tabular-nums;';
+    timerValue.style.cssText='font-size:12px;font-variant-numeric:tabular-nums;';
     timer.append(timerLabel,timerValue);
     card.appendChild(timer);
 
