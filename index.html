@@ -2018,18 +2018,30 @@ async function renderStudentExams(main){
       }else if(data.sessions?.some(s=>s.exam_id===ex.id)){
         const existingSession=data.sessions.find(s=>s.exam_id===ex.id);
         card.appendChild(inquiryEl('div','لديك محاولة محفوظة. يمكنك متابعة الامتحان من حيث توقفت.'));
-        const start=inquiryButton('متابعة الامتحان',()=>startExam(ex,card,existingSession));card.appendChild(start);
+        const start=inquiryButton('متابعة الامتحان',()=>openExamPage(ex,existingSession));card.appendChild(start);
       }else{
-        const start=inquiryButton('ابدأ الاختبار',()=>startExam(ex,card,null));card.appendChild(start);
+        const start=inquiryButton('ابدأ الاختبار',()=>openExamPage(ex,null));card.appendChild(start);
       }
       list.appendChild(card);
     });
   }catch(e){inquiryStatus(status,e.message,true);}
 
-  async function startExam(ex,card,existingSession=null){
+  function openExamPage(ex,existingSession=null){
+    stack.push({type:'student-exam-taking',label:ex.title,renderExamPage:async(main)=>{
+      main.replaceChildren();
+      const heading=inquiryEl('div',ex.title,'page-title');
+      const card=examPanelCard();
+      const pageStatus=inquiryEl('div');
+      main.append(heading,pageStatus,card);
+      await startExam(ex,card,existingSession,pageStatus);
+    }});
+    render();
+  }
+
+  async function startExam(ex,card,existingSession=null,examStatus=status){
     let session;
     try{session=await examStudentCall('POST',{action:'start',exam_id:ex.id});}
-    catch(e){inquiryStatus(status,e.message,true);return;}
+    catch(e){inquiryStatus(examStatus,e.message,true);return;}
     const startedAt=Date.parse(session?.started_at||'');
     const serverNow=Date.parse(session?.server_now||'');
     const serverDeadline=Date.parse(session?.deadline_at||'');
@@ -2400,6 +2412,7 @@ if(node.type === 'admin-inquiries'){
 if(node.type === 'admin-exams'){renderAdminExams(main,node.adminPassword);return;}
 if(node.type === 'admin-exam-results'){renderAdminExamResults(main,node);return;}
 if(node.type === 'exams-entry'){renderStudentExams(main);return;}
+if(node.type === 'student-exam-taking'){node.renderExamPage(main);return;}
 if(node.type === 'admin-data-entry'){
   const title = document.createElement('div');
   title.className = 'page-title';
