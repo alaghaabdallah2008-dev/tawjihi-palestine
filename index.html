@@ -2047,7 +2047,7 @@ async function renderStudentExams(main){
     const serverDeadline=Date.parse(session?.deadline_at||'');
     const clockOffset=Number.isFinite(serverNow)?serverNow-Date.now():0;
     if(!Number.isFinite(startedAt)){
-      inquiryStatus(status,'تعذر تحديد وقت بدء الاختبار من الخادم. حدّث الصفحة وحاول مرة أخرى.',true);
+      inquiryStatus(examStatus,'تعذر تحديد وقت بدء الاختبار من الخادم. حدّث الصفحة وحاول مرة أخرى.',true);
       return;
     }
 
@@ -2166,7 +2166,7 @@ async function renderStudentExams(main){
         }
         submit.textContent='إعادة محاولة التسليم';
         timerLabel.textContent='تعذر الاتصال — ستتم إعادة محاولة التسليم تلقائيًا';
-        inquiryStatus(status,e.message,true);
+        inquiryStatus(examStatus,e.message,true);
         retryTimeout=setTimeout(()=>send(true),3000);
       }
     }
