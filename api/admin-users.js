@@ -6,7 +6,8 @@ module.exports = async (req, res) => {
   }
 
 const body = h.bodyOf(req);
-if (!(await h.adminAllowed(body.password))) {
+const adminIdentity = await h.adminIdentity(body.password);
+if (!adminIdentity) {
   return h.json(res,401,{error:'كلمة المرور غير صحيحة'});
 }
 
@@ -65,7 +66,7 @@ if (!(await h.adminAllowed(body.password))) {
       const timeB = b.last_sign_in_at ? new Date(b.last_sign_in_at).getTime() : 0;
       return timeB - timeA;
     });
-    return h.json(res,200,{count:users.length,users});
+    return h.json(res,200,{count:users.length,users,adminName:adminIdentity.label});
 
   } catch (error) {
     return h.json(res,500,{error:'حدث خطأ في الخادم'});
