@@ -32,9 +32,15 @@ module.exports = async (req,res) => {
       if (!exam || exam.program_code) return h.json(res,404,{error:'الاختبار غير متاح حالياً.'});
       if (body.action==='start') {
         const prior=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at,saved_answers');
-        if (prior?.length) return h.json(res,200,{started_at:prior[0].started_at,saved_answers:prior[0].saved_answers||{}});
+        if (prior?.length) {
+          const startedAt=new Date(prior[0].started_at).getTime();
+          const durationMs=Math.max(1,Number(exam.duration_minutes)||30)*60000;
+          return h.json(res,200,{started_at:prior[0].started_at,deadline_at:new Date(startedAt+durationMs).toISOString(),server_now:new Date().toISOString(),saved_answers:prior[0].saved_answers||{}});
+        }
         const started=await h.db('exam_sessions?select=started_at,saved_answers',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({exam_id:examId,student_id:user.id,saved_answers:{}})});
-        return h.json(res,201,{started_at:started?.[0]?.started_at,saved_answers:started?.[0]?.saved_answers||{}});
+        const startedAt=new Date(started?.[0]?.started_at||Date.now()).getTime();
+        const durationMs=Math.max(1,Number(exam.duration_minutes)||30)*60000;
+        return h.json(res,201,{started_at:started?.[0]?.started_at,deadline_at:new Date(startedAt+durationMs).toISOString(),server_now:new Date().toISOString(),saved_answers:started?.[0]?.saved_answers||{}});
       }
       const sessions=await h.db('exam_sessions?exam_id=eq.'+encodeURIComponent(examId)+'&student_id=eq.'+encodeURIComponent(user.id)+'&select=started_at,saved_answers');
       if (!sessions?.length) return h.json(res,400,{error:'ابدأ الاختبار أولاً.'});

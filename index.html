@@ -2031,6 +2031,9 @@ async function renderStudentExams(main){
     try{session=await examStudentCall('POST',{action:'start',exam_id:ex.id});}
     catch(e){inquiryStatus(status,e.message,true);return;}
     const startedAt=Date.parse(session?.started_at||'');
+    const serverNow=Date.parse(session?.server_now||'');
+    const serverDeadline=Date.parse(session?.deadline_at||'');
+    const clockOffset=Number.isFinite(serverNow)?serverNow-Date.now():0;
     if(!Number.isFinite(startedAt)){
       inquiryStatus(status,'تعذر تحديد وقت بدء الاختبار من الخادم. حدّث الصفحة وحاول مرة أخرى.',true);
       return;
@@ -2043,7 +2046,7 @@ async function renderStudentExams(main){
     card.appendChild(inquiryEl('p','المدة المحددة: '+ex.duration_minutes+' دقيقة. يسمح بتقديم محاولة واحدة فقط. عند انتهاء الوقت سيتم تسليم إجاباتك تلقائيًا.'));
 
     const durationMs=Math.max(1,Number(ex.duration_minutes)||30)*60000;
-    const deadline=startedAt+durationMs;
+    const deadline=Number.isFinite(serverDeadline)?serverDeadline:startedAt+durationMs;
     const timer=inquiryEl('div');
     timer.setAttribute('role','timer');
     timer.setAttribute('aria-live','off');
@@ -2098,14 +2101,13 @@ async function renderStudentExams(main){
     }
     function scheduleDraftSave(){
       if(finished||sending)return;
-      if(saveTimer)clearTimeout(saveTimer);
-      saveIndicator.textContent='سيتم حفظ التغييرات تلقائياً...';
-      saveTimer=setTimeout(()=>{saveTimer=null;persistDraft().catch(()=>{saveIndicator.textContent='تعذر الحفظ مؤقتاً؛ ستتم المحاولة مجدداً.';});},450);
+      saveIndicator.textContent='جارٍ حفظ التغييرات تلقائياً...';
+      persistDraft().catch(()=>{saveIndicator.textContent='تعذر الحفظ مؤقتاً؛ ستتم المحاولة مجدداً.';});
     }
     form.addEventListener('change',scheduleDraftSave);
     function updateTimer(){
       if(finished)return;
-      const seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+      const seconds=Math.max(0,Math.ceil((deadline-(Date.now()+clockOffset))/1000));
       const mins=Math.floor(seconds/60),secs=seconds%60;
       timerValue.textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0');
       if(seconds<=60){
@@ -2125,6 +2127,7 @@ async function renderStudentExams(main){
       if(interval){clearInterval(interval);interval=null;}
       if(retryTimeout){clearTimeout(retryTimeout);retryTimeout=null;}
       submit.disabled=true;
+      form.querySelectorAll('input').forEach(input=>{input.disabled=true;});
       submit.textContent=automatic?'جارٍ التسليم تلقائيًا...':'جارٍ تسليم الاختبار...';
       timerLabel.textContent=automatic?'انتهى الوقت — جارٍ تسليم الاختبار':'يتم حفظ إجاباتك';
       if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
@@ -2143,7 +2146,10 @@ async function renderStudentExams(main){
         if(attempt.submitted_at)card.appendChild(inquiryEl('p','وقت التسليم: '+new Date(attempt.submitted_at).toLocaleString('ar')));
       }catch(e){
         sending=false;
-        submit.disabled=false;
+        if(!automatic){
+          submit.disabled=false;
+          form.querySelectorAll('input').forEach(input=>{input.disabled=false;});
+        }
         submit.textContent='إعادة محاولة التسليم';
         timerLabel.textContent='تعذر الاتصال — ستتم إعادة محاولة التسليم تلقائيًا';
         inquiryStatus(status,e.message,true);
