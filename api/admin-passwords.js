@@ -46,6 +46,18 @@ module.exports = async (req,res) => {
       return h.json(res,200,{admin:updated[0]});
     }
 
+    if (action==='toggle') {
+      const id=String(body.id||'');
+      const isActive=body.isActive===true;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return h.json(res,400,{error:'المشرف المحدد غير صالح.'});
+      const updated=await h.db('admin_passwords?id=eq.'+encodeURIComponent(id)+'&select=id,label,created_at,updated_at,is_active',{
+        method:'PATCH',headers:{Prefer:'return=representation'},
+        body:JSON.stringify({is_active:isActive,updated_at:new Date().toISOString()})
+      });
+      if (!updated?.length) return h.json(res,404,{error:'لم يتم العثور على المشرف.'});
+      return h.json(res,200,{admin:updated[0]});
+    }
+
     if (action==='delete') {
       const id=String(body.id||'');
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return h.json(res,400,{error:'المشرف المحدد غير صالح.'});
