@@ -2630,11 +2630,25 @@ if(node.type === 'admin-data-entry'){
         const change=document.createElement('button');
         change.type='button';change.textContent='تغيير كلمة المرور';
         change.style.cssText='padding:9px 12px;border:1px solid #c9a24b;border-radius:8px;background:#fff;color:#172943;font-family:inherit;font-weight:700;cursor:pointer;';
+        const toggle=document.createElement('button');
+        toggle.type='button';
+        toggle.textContent=admin.is_active===false?'تفعيل':'تعطيل';
+        toggle.style.cssText='padding:9px 12px;border:0;border-radius:8px;background:'+(admin.is_active===false?'#18794e':'#a56a16')+';color:#fff;font-family:inherit;font-weight:700;cursor:pointer;';
         const remove=document.createElement('button');
         remove.type='button';remove.textContent='حذف';
         remove.style.cssText='padding:9px 12px;border:0;border-radius:8px;background:#a52a2a;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;';
-        row.append(info,rename,change,remove);
+        const activeState=document.createElement('div');
+        activeState.style.cssText='font-size:12px;font-weight:700;margin-top:5px;color:'+(admin.is_active===false?'#b42318':'#18794e')+';';
+        activeState.textContent=admin.is_active===false?'الحالة: معطّلة':'الحالة: مفعّلة';
+        info.appendChild(activeState);
+        row.append(info,rename,change,toggle,remove);
         list.appendChild(row);
+        toggle.onclick=async()=>{
+          toggle.disabled=true;
+          toggle.textContent='جارٍ التحديث...';
+          try{await callApi({action:'toggle',id:admin.id,isActive:admin.is_active===false});await refresh();}
+          catch(error){showStatus(error.message||'تعذر تغيير حالة كلمة المرور.',true);toggle.disabled=false;toggle.textContent=admin.is_active===false?'تفعيل':'تعطيل';}
+        };
         rename.onclick=()=>{
           const editor=document.createElement('div');
           editor.style.cssText='display:flex;gap:8px;flex-wrap:wrap;width:100%;';
