@@ -2215,7 +2215,10 @@ if(node.type === 'admin-dashboard'){
   main.appendChild(title);
   const actionBar=document.createElement('div');
   actionBar.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0;';
-  const makeAction=(icon,label,handler)=>{
+  const allowedPermissions=new Set(Array.isArray(node.permissions)?node.permissions:[]);
+  const canSee=(key)=>node.isPrimary===true||allowedPermissions.has(key);
+  const makeAction=(key,icon,label,handler)=>{
+    if(!canSee(key))return;
     const action=document.createElement('button');
     action.type='button';
     action.innerHTML='<span style="display:block;font-size:30px;line-height:1.3;margin-bottom:7px;">'+icon+'</span><span>'+label+'</span>';
@@ -2223,11 +2226,14 @@ if(node.type === 'admin-dashboard'){
     action.onclick=handler;
     actionBar.appendChild(action);
   };
-  makeAction('💬','استفسارات الطلاب',()=>{stack.push({type:'admin-inquiries',label:'استفسارات الطلاب',adminPassword:node.adminPassword});render();});
-  makeAction('👨‍🎓','الطلاب المسجلون',()=>{stack.push({type:'admin-students',label:'الطلاب المسجلون',users:node.users||[]});render();});
-  makeAction('📚','إدارة الملفات والملازم',()=>{stack.push({type:'admin-study-files',label:'إدارة الملفات والملازم',adminPassword:node.adminPassword});render();});
-  makeAction('📝','إدارة الاختبارات',()=>{stack.push({type:'admin-exams',label:'إدارة الاختبارات',adminPassword:node.adminPassword});render();});
-  makeAction('🔐','إدارة كلمات مرور المشرفين',()=>{stack.push({type:'admin-passwords-entry',label:'إدارة كلمات مرور المشرفين'});render();});
+  makeAction('inquiries','💬','استفسارات الطلاب',()=>{stack.push({type:'admin-inquiries',label:'استفسارات الطلاب',adminPassword:node.adminPassword});render();});
+  makeAction('students','👨‍🎓','الطلاب المسجلون',()=>{stack.push({type:'admin-students',label:'الطلاب المسجلون',users:node.users||[]});render();});
+  makeAction('files','📚','إدارة الملفات والملازم',()=>{stack.push({type:'admin-study-files',label:'إدارة الملفات والملازم',adminPassword:node.adminPassword});render();});
+  makeAction('exams','📝','إدارة الاختبارات',()=>{stack.push({type:'admin-exams',label:'إدارة الاختبارات',adminPassword:node.adminPassword});render();});
+  makeAction('passwords','🔐','إدارة كلمات مرور المشرفين',()=>{stack.push({type:'admin-passwords-entry',label:'إدارة كلمات مرور المشرفين'});render();});
+  if(!actionBar.children.length){
+    const empty=document.createElement('div');empty.className='placeholder';empty.textContent='لم يتم تخصيص أي أيقونات لهذا الحساب بعد. راجع مالك المنصة لتحديد الصلاحيات.';actionBar.appendChild(empty);
+  }
   main.appendChild(actionBar);
   return;
 }
@@ -2493,7 +2499,7 @@ if(node.type === 'admin-data-entry'){
         return;
       }
 
-      stack[stack.length-1]={type:'admin-dashboard',label:'تحكم المشرفين',adminPassword:password.value,adminName:data.adminName||'عبدالله',users:data.users||[]};
+      stack[stack.length-1]={type:'admin-dashboard',label:'تحكم المشرفين',adminPassword:password.value,adminName:data.adminName||'عبدالله',users:data.users||[],permissions:data.permissions||[],isPrimary:data.isPrimary===true};
       render();
 
     } catch(error) {
@@ -2624,6 +2630,9 @@ if(node.type === 'admin-data-entry'){
         date.style.cssText='font-size:12px;color:#667085;margin-top:5px;';
         date.textContent='تاريخ الإضافة: '+(admin.created_at?new Date(admin.created_at).toLocaleString('ar'):'غير متوفر');
         info.append(name,date);
+        const permissionsButton=document.createElement('button');
+        permissionsButton.type='button';permissionsButton.textContent='تحديد الأيقونات';
+        permissionsButton.style.cssText='padding:9px 12px;border:1px solid #c9a24b;border-radius:8px;background:#fff;color:#172943;font-family:inherit;font-weight:700;cursor:pointer;';
         const rename=document.createElement('button');
         rename.type='button';rename.textContent='تعديل الاسم';
         rename.style.cssText='padding:9px 12px;border:1px solid #c9a24b;border-radius:8px;background:#fff;color:#172943;font-family:inherit;font-weight:700;cursor:pointer;';
@@ -2641,8 +2650,41 @@ if(node.type === 'admin-data-entry'){
         activeState.style.cssText='font-size:12px;font-weight:700;margin-top:5px;color:'+(admin.is_active===false?'#b42318':'#18794e')+';';
         activeState.textContent=admin.is_active===false?'الحالة: معطّلة':'الحالة: مفعّلة';
         info.appendChild(activeState);
-        row.append(info,rename,change,toggle,remove);
+        row.append(info,permissionsButton,rename,change,toggle,remove);
         list.appendChild(row);
+        permissionsButton.onclick=()=>{
+          const existing=row.querySelector('.admin-permissions-editor');
+          if(existing){existing.remove();return;}
+          const editor=document.createElement('div');
+          editor.className='admin-permissions-editor';
+          editor.style.cssText='width:100%;padding:12px;border:1px solid #e5d5ad;border-radius:10px;background:#fffaf0;display:grid;gap:9px;';
+          const heading=document.createElement('strong');heading.textContent='الأيقونات التي تظهر لهذا المشرف:';
+          editor.appendChild(heading);
+          const choices=[
+            ['inquiries','💬 استفسارات الطلاب'],
+            ['students','👨‍🎓 الطلاب المسجلون'],
+            ['files','📚 إدارة الملفات والملازم'],
+            ['exams','📝 إدارة الاختبارات'],
+            ['passwords','🔐 إدارة كلمات مرور المشرفين']
+          ];
+          const selected=new Set(Array.isArray(admin.permissions)?admin.permissions:['inquiries','students','files','exams','passwords']);
+          const checks=[];
+          choices.forEach(([key,label])=>{
+            const line=document.createElement('label');line.style.cssText='display:flex;align-items:center;gap:9px;font-weight:600;cursor:pointer;';
+            const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(key);check.value=key;
+            checks.push(check);line.append(check,document.createTextNode(label));editor.appendChild(line);
+          });
+          const save=document.createElement('button');save.type='button';save.textContent='حفظ الأيقونات';
+          save.style.cssText='justify-self:start;padding:9px 16px;border:0;border-radius:8px;background:#172943;color:#e8c977;font-family:inherit;font-weight:700;cursor:pointer;';
+          editor.appendChild(save);row.appendChild(editor);
+          save.onclick=async()=>{
+            save.disabled=true;save.textContent='جارٍ الحفظ...';
+            try{
+              await callApi({action:'permissions',id:admin.id,permissions:checks.filter(check=>check.checked).map(check=>check.value)});
+              await refresh();
+            }catch(error){showStatus(error.message||'تعذر حفظ الأيقونات.',true);save.disabled=false;save.textContent='حفظ الأيقونات';}
+          };
+        };
         toggle.onclick=async()=>{
           toggle.disabled=true;
           toggle.textContent='جارٍ التحديث...';
