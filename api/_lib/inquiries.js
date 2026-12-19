@@ -39,13 +39,13 @@ async function adminIdentity(password) {
   const owner = String(process.env.OWNER_ADMIN_PASSWORD || '').trim();
 
   // The primary owner/master password always identifies the platform owner.
-  if (owner && value === owner) return {label:'عبدالله', isPrimary:true};
-  if (!owner && master && value === master) return {label:'عبدالله', isPrimary:true};
+  if (owner && value === owner) return {label:'عبدالله', isPrimary:true, permissions:['inquiries','students','files','exams','passwords']};
+  if (!owner && master && value === master) return {label:'عبدالله', isPrimary:true, permissions:['inquiries','students','files','exams','passwords']};
 
   try {
-    const rows = await db('admin_passwords?select=label,password_hash&is_active=eq.true');
+    const rows = await db('admin_passwords?select=label,password_hash,permissions&is_active=eq.true');
     const matched = (rows || []).find(row => passwordMatches(value, row.password_hash));
-    return matched ? {label:String(matched.label || 'مشرف'), isPrimary:false} : null;
+    return matched ? {label:String(matched.label || 'مشرف'), isPrimary:false, permissions:Array.isArray(matched.permissions)?matched.permissions:[]} : null;
   } catch (_) {
     return null;
   }
