@@ -66,7 +66,7 @@ if (!adminIdentity) {
       const timeB = b.last_sign_in_at ? new Date(b.last_sign_in_at).getTime() : 0;
       return timeB - timeA;
     });
-    return h.json(res,200,{count:users.length,users,adminName:adminIdentity.label});
+    return h.json(res,200,{count:users.length,users,adminName:adminIdentity.label,permissions:adminIdentity.permissions||[],isPrimary:adminIdentity.isPrimary===true});
 
   } catch (error) {
     return h.json(res,500,{error:'حدث خطأ في الخادم'});
