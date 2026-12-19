@@ -23,7 +23,7 @@ module.exports = async (req,res) => {
       const hash=h.passwordHash(password);
       if (action==='add') {
         const created=await h.db('admin_passwords?select=id,label,created_at,updated_at,is_active,permissions',{
-          method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({password_hash:hash,label:label||'مشرف جديد',is_active:true,permissions:['inquiries','students','files','exams','passwords']})
+          method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({password_hash:hash,label:label||'مشرف جديد',is_active:true,permissions:(Array.isArray(body.permissions)?[...new Set(body.permissions.filter(value=>typeof value==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(value)))]:['inquiries','students','files','exams','passwords'])})
         });
         return h.json(res,200,{admin:created?.[0]||null});
       }
@@ -61,8 +61,7 @@ module.exports = async (req,res) => {
 
     if (action==='permissions') {
       const id=String(body.id||'');
-      const allowed=new Set(['inquiries','students','files','exams','passwords']);
-      const permissions=Array.isArray(body.permissions)?[...new Set(body.permissions.filter(value=>allowed.has(value)))]:null;
+      const permissions=Array.isArray(body.permissions)?[...new Set(body.permissions.filter(value=>typeof value==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(value)))]:null;
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return h.json(res,400,{error:'المشرف المحدد غير صالح.'});
       if (!permissions) return h.json(res,400,{error:'قائمة الأيقونات غير صالحة.'});
       const updated=await h.db('admin_passwords?id=eq.'+encodeURIComponent(id)+'&select=id,label,created_at,updated_at,is_active,permissions',{
