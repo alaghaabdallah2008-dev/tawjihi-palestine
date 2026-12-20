@@ -1,0 +1,8 @@
+{
+  "name": "tawjihi-gemini-app",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@google/genai": "latest"
+  }
+}
