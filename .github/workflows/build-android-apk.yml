@@ -74,53 +74,53 @@ jobs:
           cat > /tmp/init-twa.exp <<'EXPECT'
           set timeout 90
           spawn bubblewrap init --manifest=https://tawjihipalestine.vercel.app/manifest.json --directory=android
-          expect -re {(?i)Domain:}
+          expect -re {\\? (?i:Domain:)}
           send "\r"
-          expect -re {(?i)URL path:}
+          expect -re {\\? (?i:URL path:)}
           send "\r"
-          expect -re {(?i)Application name:}
+          expect -re {\\? (?i:Application name:)}
           send "\r"
-          expect -re {(?i)Short name:}
+          expect -re {\\? (?i:Short name:)}
           send "توجيهي\r"
-          expect -re {(?i)Application ID:}
+          expect -re {\\? (?i:Application ID:)}
           send "ps.tawjihipalestine.app\r"
-          expect -re {(?i)Starting version code}
+          expect -re {\\? (?i:Starting version code)}
           send "\r"
-          expect -re {(?i)Display mode:}
+          expect -re {\\? (?i:Display mode:)}
           send "\r"
-          expect -re {(?i)Orientation:}
+          expect -re {\\? (?i:Orientation:)}
           send "\r"
-          expect -re {(?i)Status bar color:}
+          expect -re {\\? (?i:Status bar color:)}
           send "\r"
-          expect -re {(?i)Splash screen color:}
+          expect -re {\\? (?i:Splash screen color:)}
           send "\r"
-          expect -re {(?i)Icon URL:}
+          expect -re {\\? (?i:Icon URL:)}
           send "https://tawjihipalestine.vercel.app/favicon.png\r"
-          expect -re {(?i)Maskable icon URL:}
+          expect -re {\\? (?i:Maskable icon URL:)}
           send "\r"
-          expect -re {(?i)Monochrome icon URL:}
+          expect -re {\\? (?i:Monochrome icon URL:)}
           send "\r"
-          expect -re {(?i)Include support for Play Billing}
+          expect -re {\\? (?i:Include support for Play Billing)}
           send "\r"
-          expect -re {(?i)Request geolocation permission}
+          expect -re {\\? (?i:Request geolocation permission)}
           send "\r"
-          expect -re {(?i)Key store location:}
+          expect -re {\\? (?i:Key store location:)}
           send "\r"
-          expect -re {(?i)Key name:}
+          expect -re {\\? (?i:Key name:)}
           send "\r"
-          expect -re {(?i)Do you want to create one now}
+          expect -re {\\? (?i:Do you want to create one now)}
           send "\r"
-          expect -re {(?i)First and Last names}
+          expect -re {\\? (?i:First and Last names)}
           send "Tawjihi Palestine\r"
-          expect -re {(?i)Organizational Unit}
+          expect -re {\\? (?i:Organizational Unit)}
           send "Education\r"
-          expect -re {(?i)Organization \\(eg: Company Name\\)}
+          expect -re {\\? (?i:Organization \\(eg: Company Name\\))}
           send "Tawjihi Palestine\r"
-          expect -re {(?i)Country \\(2 letter code\\)}
+          expect -re {\\? (?i:Country \\(2 letter code\\))}
           send "PS\r"
-          expect -re {(?i)Password for the Key Store:}
+          expect -re {\\? (?i:Password for the Key Store:)}
           send "$env(KEY_PASSWORD)\r"
-          expect -re {(?i)Password for the Key:}
+          expect -re {\\? (?i:Password for the Key:)}
           send "$env(KEY_PASSWORD)\r"
           expect eof
           set result [wait]
