@@ -54,16 +54,18 @@ jobs:
           mkdir -p "$HOME/.bubblewrap"
           printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.bubblewrap/config.json"
 
-      - name: Initialize and build signed APK
+      - name: Initialize Android TWA project
         shell: bash
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           mkdir -p android
           KEY_PASSWORD="$(openssl rand -hex 24)"
           echo "::add-mask::$KEY_PASSWORD"
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
           export KEY_PASSWORD
           cat > /tmp/init-twa.exp <<'EXPECT'
-          set timeout 90
+          set timeout 120
           spawn bubblewrap init --manifest=https://tawjihipalestine.vercel.app/manifest.json --directory=android
           expect -re {Domain:}
           send "\r"
@@ -103,7 +105,7 @@ jobs:
           send "\r"
           expect -re {First and Last names}
           send "Tawjihi Palestine\r"
-          expect -re {Organization}
+          expect -re {Organizational Unit}
           send "Education\r"
           expect -re {Organization}
           send "Tawjihi Palestine\r"
@@ -118,11 +120,16 @@ jobs:
           exit [lindex $result 3]
           EXPECT
           expect /tmp/init-twa.exp
+
+      - name: Build and sign Android APK
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
           export BUBBLEWRAP_KEYSTORE_PASSWORD="$KEY_PASSWORD"
           export BUBBLEWRAP_KEY_PASSWORD="$KEY_PASSWORD"
           cd android
           bubblewrap build --skipPwaValidation
-          test -f assetlinks.json || find . -maxdepth 4 -name assetlinks.json -print -quit | grep -q .
           mkdir -p ../android-output
           cp app-release-signed.apk ../android-output/tawjihi-palestine.apk
           ASSETLINKS_FILE="$(find . -maxdepth 5 -name assetlinks.json -print -quit)"
