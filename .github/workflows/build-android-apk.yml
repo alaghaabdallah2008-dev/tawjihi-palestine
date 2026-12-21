@@ -13,7 +13,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: tawjihipalestine-android-v7-${{ github.ref }}
+  group: tawjihipalestine-android-v8-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
