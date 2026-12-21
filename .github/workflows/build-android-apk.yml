@@ -79,7 +79,7 @@ jobs:
           send -- "\r"
           expect -re {\?\s*Application ID:}
           send -- "ps.tawjihipalestine.app\r"
-          expect -re {\?\s*Starting version code:}
+          expect -re {\?\s*Starting version code for the new app version:}
           send -- "\r"
           expect -re {\?\s*Display mode:}
           send -- "\r"
@@ -95,23 +95,25 @@ jobs:
           send -- "\r"
           expect -re {\?\s*Monochrome icon URL:}
           send -- "\r"
-          expect -re {\?\s*Include support for Play Billing:}
+          expect -re {\?\s*Include app shortcuts\?}
           send -- "\r"
-          expect -re {\?\s*Request geolocation permission:}
+          expect -re {\?\s*Include support for Play Billing\?}
+          send -- "\r"
+          expect -re {\?\s*Request geolocation permission\?}
           send -- "\r"
           expect -re {\?\s*Key store location:}
           send -- "\r"
           expect -re {\?\s*Key name:}
           send -- "tawjihipalestine\r"
-          expect -re {\?\s*Create one now:}
+          expect -re {\?\s*Do you want to create one now\?}
           send -- "\r"
-          expect -re {\?\s*First and Last names:}
+          expect -re {\?\s*First and Last names \(eg: John Doe\):}
           send -- "Tawjihi Palestine\r"
-          expect -re {\?\s*Organizational Unit:}
+          expect -re {\?\s*Organizational Unit \(eg: Engineering Dept\):}
           send -- "Education\r"
-          expect -re {\?\s*Organization:}
+          expect -re {\?\s*Organization \(eg: Company Name\):}
           send -- "Tawjihi Palestine\r"
-          expect -re {\?\s*Country:}
+          expect -re {\?\s*Country \(2 letter code\):}
           send -- "PS\r"
           expect -re {\?\s*Password for the Key Store:}
           send -- "$env(KEY_PASSWORD)\r"
