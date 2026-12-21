@@ -3343,6 +3343,12 @@ supabase.auth.onAuthStateChange(function (_event, session) {
 </script>
 <script>
 
+  window.addEventListener('message',event=>{
+    if(event.origin!==window.location.origin || event.data?.type!=='TAWJIHI_ASSISTANT_GO_HOME') return;
+    const assistantFrame=document.querySelector('iframe[title="المساعد الذكي (AI)"]');
+    if(!assistantFrame || event.source!==assistantFrame.contentWindow) return;
+    if(stack.length>1){stack.pop();render();}
+  });
   loadMenuFromSupabase();
   loadHomeMenuVisibility();
 </script>
