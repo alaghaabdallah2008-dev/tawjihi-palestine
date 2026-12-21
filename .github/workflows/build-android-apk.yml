@@ -51,8 +51,16 @@ jobs:
       - name: Configure Bubblewrap
         shell: bash
         run: |
-          mkdir -p "$HOME/.bubblewrap"
-          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.bubblewrap/config.json"
+          mkdir -p "$HOME/.bubblewrap/android-sdk/bin"
+          for sdk_part in build-tools platforms platform-tools cmdline-tools licenses; do
+            if [ -d "$ANDROID_HOME/$sdk_part" ]; then
+              ln -sfn "$ANDROID_HOME/$sdk_part" "$HOME/.bubblewrap/android-sdk/$sdk_part"
+            fi
+          done
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$HOME/.bubblewrap/android-sdk" > "$HOME/.bubblewrap/config.json"
+          test -x "$HOME/.bubblewrap/android-sdk/platform-tools/adb"
+          test -d "$HOME/.bubblewrap/android-sdk/platforms"
+          test -d "$HOME/.bubblewrap/android-sdk/build-tools"
 
       - name: Initialize Android TWA project
         shell: bash
