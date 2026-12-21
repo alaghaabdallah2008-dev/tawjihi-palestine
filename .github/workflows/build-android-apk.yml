@@ -69,54 +69,54 @@ jobs:
           log_user 1
           set timeout 90
           spawn env TERM=dumb NO_COLOR=1 bubblewrap init --manifest=https://tawjihipalestine.vercel.app/manifest.json --directory=android
-          expect -re {\\?\\s*Domain:}
-          send -- "tawjihipalestine.vercel.app\\r"
-          expect -re {\\?\\s*URL path:}
-          send -- "\\r"
-          expect -re {\\?\\s*Application name:}
-          send -- "\\r"
-          expect -re {\\?\\s*Short name:}
-          send -- "\\r"
-          expect -re {\\?\\s*Application ID:}
-          send -- "ps.tawjihipalestine.app\\r"
-          expect -re {\\?\\s*Starting version code:}
-          send -- "\\r"
-          expect -re {\\?\\s*Display mode:}
-          send -- "\\r"
-          expect -re {\\?\\s*Orientation:}
-          send -- "\\r"
-          expect -re {\\?\\s*Status bar color:}
-          send -- "\\r"
-          expect -re {\\?\\s*Splash screen color:}
-          send -- "\\r"
-          expect -re {\\?\\s*Icon URL:}
-          send -- "\\r"
-          expect -re {\\?\\s*Maskable icon URL:}
-          send -- "\\r"
-          expect -re {\\?\\s*Monochrome icon URL:}
-          send -- "\\r"
-          expect -re {\\?\\s*Include support for Play Billing:}
-          send -- "\\r"
-          expect -re {\\?\\s*Request geolocation permission:}
-          send -- "\\r"
-          expect -re {\\?\\s*Key store location:}
-          send -- "\\r"
-          expect -re {\\?\\s*Key name:}
-          send -- "tawjihipalestine\\r"
-          expect -re {\\?\\s*Create one now:}
-          send -- "\\r"
-          expect -re {\\?\\s*First and Last names:}
-          send -- "Tawjihi Palestine\\r"
-          expect -re {\\?\\s*Organizational Unit:}
-          send -- "Education\\r"
-          expect -re {\\?\\s*Organization:}
-          send -- "Tawjihi Palestine\\r"
-          expect -re {\\?\\s*Country:}
-          send -- "PS\\r"
-          expect -re {\\?\\s*Password for the Key Store:}
-          send -- "$env(KEY_PASSWORD)\\r"
-          expect -re {\\?\\s*Password for the Key:}
-          send -- "$env(KEY_PASSWORD)\\r"
+          expect -re {\?\s*Domain:}
+          send -- "tawjihipalestine.vercel.app\r"
+          expect -re {\?\s*URL path:}
+          send -- "\r"
+          expect -re {\?\s*Application name:}
+          send -- "\r"
+          expect -re {\?\s*Short name:}
+          send -- "\r"
+          expect -re {\?\s*Application ID:}
+          send -- "ps.tawjihipalestine.app\r"
+          expect -re {\?\s*Starting version code:}
+          send -- "\r"
+          expect -re {\?\s*Display mode:}
+          send -- "\r"
+          expect -re {\?\s*Orientation:}
+          send -- "\r"
+          expect -re {\?\s*Status bar color:}
+          send -- "\r"
+          expect -re {\?\s*Splash screen color:}
+          send -- "\r"
+          expect -re {\?\s*Icon URL:}
+          send -- "\r"
+          expect -re {\?\s*Maskable icon URL:}
+          send -- "\r"
+          expect -re {\?\s*Monochrome icon URL:}
+          send -- "\r"
+          expect -re {\?\s*Include support for Play Billing:}
+          send -- "\r"
+          expect -re {\?\s*Request geolocation permission:}
+          send -- "\r"
+          expect -re {\?\s*Key store location:}
+          send -- "\r"
+          expect -re {\?\s*Key name:}
+          send -- "tawjihipalestine\r"
+          expect -re {\?\s*Create one now:}
+          send -- "\r"
+          expect -re {\?\s*First and Last names:}
+          send -- "Tawjihi Palestine\r"
+          expect -re {\?\s*Organizational Unit:}
+          send -- "Education\r"
+          expect -re {\?\s*Organization:}
+          send -- "Tawjihi Palestine\r"
+          expect -re {\?\s*Country:}
+          send -- "PS\r"
+          expect -re {\?\s*Password for the Key Store:}
+          send -- "$env(KEY_PASSWORD)\r"
+          expect -re {\?\s*Password for the Key:}
+          send -- "$env(KEY_PASSWORD)\r"
           expect eof
           set result [wait]
           exit [lindex $result 3]
