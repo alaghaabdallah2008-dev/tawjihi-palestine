@@ -13,7 +13,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: tawjihipalestine-android-v3-${{ github.ref }}
+  group: tawjihipalestine-android-v4-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,14 +23,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Cancel earlier experimental builds
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for run_id in 50867623000 50868144611 50868705524 50868738492 50868803989 50869225447 50876979581 50877031750; do
-            gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel" || true
-          done
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
