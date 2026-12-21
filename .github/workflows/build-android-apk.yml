@@ -125,6 +125,7 @@ jobs:
           expect eof
           set result [wait]
           exit [lindex $result 3]
+          EXPECT
           expect /tmp/init-twa.exp
           export BUBBLEWRAP_KEYSTORE_PASSWORD="$KEY_PASSWORD"
           export BUBBLEWRAP_KEY_PASSWORD="$KEY_PASSWORD"
