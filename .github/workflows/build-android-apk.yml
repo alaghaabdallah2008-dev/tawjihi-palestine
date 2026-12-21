@@ -70,30 +70,30 @@ jobs:
           set timeout 90
           spawn env TERM=dumb NO_COLOR=1 bubblewrap init --manifest=https://tawjihipalestine.vercel.app/manifest.json --directory=android
           expect {
-            -re {\\?\\s*Domain:} { send "tawjihipalestine.vercel.app\\r"; exp_continue }
-            -re {\\?\\s*URL path:} { send "/\\r"; exp_continue }
-            -re {\\?\\s*Application name:} { send "Tawjihi Palestine\\r"; exp_continue }
-            -re {\\?\\s*Short name:} { send "توجيهي\\r"; exp_continue }
-            -re {\\?\\s*Application ID:} { send "ps.tawjihipalestine.app\\r"; exp_continue }
-            -re {\\?\\s*Starting version code:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Display mode:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Orientation:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Status bar color:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Splash screen color:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Icon URL:} { send "https://tawjihipalestine.vercel.app/favicon.png\\r"; exp_continue }
-            -re {\\?\\s*Maskable icon URL:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Monochrome icon URL:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Include support for Play Billing:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Request geolocation permission:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Key store location:} { send "\\r"; exp_continue }
-            -re {\\?\\s*Key name:} { send "tawjihipalestine\\r"; exp_continue }
-            -re {\\?\\s*Create one now:} { send "\\r"; exp_continue }
-            -re {\\?\\s*First and Last names:} { send "Tawjihi Palestine\\r"; exp_continue }
-            -re {\\?\\s*Organizational Unit:} { send "Education\\r"; exp_continue }
-            -re {\\?\\s*Organization:} { send "Tawjihi Palestine\\r"; exp_continue }
-            -re {\\?\\s*Country:} { send "PS\\r"; exp_continue }
-            -re {\\?\\s*Password for the Key Store:} { send "$env(KEY_PASSWORD)\\r"; exp_continue }
-            -re {\\?\\s*Password for the Key:} { send "$env(KEY_PASSWORD)\\r"; exp_continue }
+            -re {\?\s*Domain:} { send "tawjihipalestine.vercel.app\r"; exp_continue }
+            -re {\?\s*URL path:} { send "/\r"; exp_continue }
+            -re {\?\s*Application name:} { send "Tawjihi Palestine\r"; exp_continue }
+            -re {\?\s*Short name:} { send "توجيهي\r"; exp_continue }
+            -re {\?\s*Application ID:} { send "ps.tawjihipalestine.app\r"; exp_continue }
+            -re {\?\s*Starting version code:} { send "\r"; exp_continue }
+            -re {\?\s*Display mode:} { send "\r"; exp_continue }
+            -re {\?\s*Orientation:} { send "\r"; exp_continue }
+            -re {\?\s*Status bar color:} { send "\r"; exp_continue }
+            -re {\?\s*Splash screen color:} { send "\r"; exp_continue }
+            -re {\?\s*Icon URL:} { send "https://tawjihipalestine.vercel.app/favicon.png\r"; exp_continue }
+            -re {\?\s*Maskable icon URL:} { send "\r"; exp_continue }
+            -re {\?\s*Monochrome icon URL:} { send "\r"; exp_continue }
+            -re {\?\s*Include support for Play Billing:} { send "\r"; exp_continue }
+            -re {\?\s*Request geolocation permission:} { send "\r"; exp_continue }
+            -re {\?\s*Key store location:} { send "\r"; exp_continue }
+            -re {\?\s*Key name:} { send "tawjihipalestine\r"; exp_continue }
+            -re {\?\s*Create one now:} { send "\r"; exp_continue }
+            -re {\?\s*First and Last names:} { send "Tawjihi Palestine\r"; exp_continue }
+            -re {\?\s*Organizational Unit:} { send "Education\r"; exp_continue }
+            -re {\?\s*Organization:} { send "Tawjihi Palestine\r"; exp_continue }
+            -re {\?\s*Country:} { send "PS\r"; exp_continue }
+            -re {\?\s*Password for the Key Store:} { send "$env(KEY_PASSWORD)\r"; exp_continue }
+            -re {\?\s*Password for the Key:} { send "$env(KEY_PASSWORD)\r"; exp_continue }
             timeout { puts "Timed out waiting for Bubblewrap prompt"; exit 124 }
             eof { }
           }
