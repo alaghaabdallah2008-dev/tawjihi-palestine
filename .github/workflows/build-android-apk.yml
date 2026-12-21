@@ -47,24 +47,8 @@ jobs:
       - name: Configure Bubblewrap
         shell: bash
         run: |
-          cat > /tmp/config-bubblewrap.exp <<'EXPECT'
-          set timeout 180
-          spawn bubblewrap updateConfig --jdkPath="$env(JAVA_HOME)" --androidSdkPath="$env(ANDROID_HOME)"
-          expect {
-            -re {(?i)install the JDK} {
-              send "n\\r"
-              exp_continue
-            }
-            -re {(?i)install the Android SDK} {
-              send "n\\r"
-              exp_continue
-            }
-            eof
-          }
-          set result [wait]
-          exit [lindex $result 3]
-          EXPECT
-          expect /tmp/config-bubblewrap.exp
+          mkdir -p "$HOME/.bubblewrap"
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.bubblewrap/config.json"
 
       - name: Initialize and build signed APK
         shell: bash
