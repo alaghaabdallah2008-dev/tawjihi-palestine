@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "توجيهي فلسطين",
+  "short_name": "توجيهي فلسطين",
+  "description": "منصة توجيهي فلسطين التعليمية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "799x801",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
