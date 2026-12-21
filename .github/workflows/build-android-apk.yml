@@ -13,7 +13,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: tawjihipalestine-android-v2-${{ github.ref }}
+  group: tawjihipalestine-android-v3-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for run_id in 50867623000 50868144611 50868705524 50868738492 50868803989 50869225447; do
+          for run_id in 50867623000 50868144611 50868705524 50868738492 50868803989 50869225447 50876979581 50877031750; do
             gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel" || true
           done
 
@@ -54,7 +54,6 @@ jobs:
       - name: Install Bubblewrap and Expect
         run: |
           npm install --global @bubblewrap/cli
-          sudo apt-get update
           sudo apt-get install --yes expect
 
       - name: Configure Bubblewrap
