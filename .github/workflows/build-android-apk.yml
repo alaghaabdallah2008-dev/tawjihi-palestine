@@ -143,10 +143,21 @@ jobs:
           bubblewrap build --skipPwaValidation
           mkdir -p ../android-output
           cp app-release-signed.apk ../android-output/tawjihi-palestine.apk
-          ASSETLINKS_FILE="$(find . -maxdepth 5 -name assetlinks.json -print -quit)"
-          test -n "$ASSETLINKS_FILE"
-          cp "$ASSETLINKS_FILE" ../android-output/assetlinks.json
-          keytool -printcert -jarfile ../android-output/tawjihi-palestine.apk | grep SHA256 > ../android-output/signing-fingerprint.txt
+          FINGERPRINT="$(keytool -printcert -jarfile ../android-output/tawjihi-palestine.apk | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d '[:space:]')"
+          test -n "$FINGERPRINT"
+          printf 'SHA256: %s\n' "$FINGERPRINT" > ../android-output/signing-fingerprint.txt
+          cat > ../android-output/assetlinks.json <<EOF
+          [
+            {
+              "relation": ["delegate_permission/common.handle_all_urls"],
+              "target": {
+                "namespace": "android_app",
+                "package_name": "ps.tawjihipalestine.app",
+                "sha256_cert_fingerprints": ["$FINGERPRINT"]
+              }
+            }
+          ]
+          EOF
 
       - name: Upload APK and domain verification file
         if: success()
