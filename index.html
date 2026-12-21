@@ -2212,7 +2212,7 @@ if(node.type === 'assistant-ai'){
   frame.src='/assistant/';
   frame.title='المساعد الذكي (AI)';
   frame.loading='lazy';
-  frame.style.cssText='display:block;width:100%;height:calc(100vh - 190px);min-height:620px;border:0;border-radius:14px;background:#fff;';
+  frame.style.cssText='position:fixed;inset:0;display:block;width:100vw;height:100vh;height:100dvh;min-height:100%;border:0;border-radius:0;background:#fff;z-index:99999;';
   main.appendChild(frame);
   return;
 }
@@ -2898,7 +2898,7 @@ if(node.type === 'admin-data-entry'){
       const el=document.createElement('div');
       el.className='menu-item';
       el.innerHTML='<span class="label"><span class="dot"></span>'+child.label+'</span><span class="arrow">‹</span>';
-      el.onclick=()=>{window.location.href='/assistant/';};
+      el.onclick=()=>{stack.push({type:'assistant-ai',label:child.label});render();};
       list.appendChild(el);
       return;
     }
