@@ -2898,7 +2898,7 @@ if(node.type === 'admin-data-entry'){
       const el=document.createElement('div');
       el.className='menu-item';
       el.innerHTML='<span class="label"><span class="dot"></span>'+child.label+'</span><span class="arrow">‹</span>';
-      el.onclick=()=>{stack.push({type:'assistant-ai',label:child.label});render();};
+      el.onclick=()=>{window.location.href='/assistant/';};
       list.appendChild(el);
       return;
     }
