@@ -75,41 +75,41 @@ jobs:
           set timeout 90
           spawn bubblewrap init --manifest=https://tawjihipalestine.vercel.app/manifest.json --directory=android
           expect -re {(?i)Domain:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)URL path:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Application name:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Short name:}
           send "توجيهي\\r"
           expect -re {(?i)Application ID:}
           send "ps.tawjihipalestine.app\\r"
           expect -re {(?i)Starting version code}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Display mode:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Orientation:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Status bar color:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Splash screen color:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Icon URL:}
           send "https://tawjihipalestine.vercel.app/favicon.png\\r"
           expect -re {(?i)Maskable icon URL:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Monochrome icon URL:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Include support for Play Billing}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Request geolocation permission}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Key store location:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Key name:}
-          send "\\r"
+          send "\r"
           expect -re {(?i)Do you want to create one now}
-          send "\\r"
+          send "\r"
           expect -re {(?i)First and Last names}
           send "Tawjihi Palestine\\r"
           expect -re {(?i)Organizational Unit}
@@ -131,10 +131,12 @@ jobs:
           export BUBBLEWRAP_KEY_PASSWORD="$KEY_PASSWORD"
           cd android
           bubblewrap build --skipPwaValidation
-          bubblewrap fingerprint generateAssetLinks --output=../assetlinks.json
+          test -f assetlinks.json || find . -maxdepth 4 -name assetlinks.json -print -quit | grep -q .
           mkdir -p ../android-output
           cp app-release-signed.apk ../android-output/tawjihi-palestine.apk
-          cp ../assetlinks.json ../android-output/assetlinks.json
+          ASSETLINKS_FILE="$(find . -maxdepth 5 -name assetlinks.json -print -quit)"
+          test -n "$ASSETLINKS_FILE"
+          cp "$ASSETLINKS_FILE" ../android-output/assetlinks.json
           keytool -printcert -jarfile ../android-output/tawjihi-palestine.apk | grep SHA256 > ../android-output/signing-fingerprint.txt
 
       - name: Upload APK and domain verification file
