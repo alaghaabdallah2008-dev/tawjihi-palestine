@@ -28,7 +28,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for run_id in 50867623000 50868144611 50868705524 50868738492; do
+          for run_id in 50867623000 50868144611 50868705524 50868738492 50868803989; do
             gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel" || true
           done
 
@@ -72,33 +72,33 @@ jobs:
           echo "::add-mask::$KEY_PASSWORD"
           export KEY_PASSWORD
           cat > /tmp/init-twa.exp <<'EXPECT'
-          set timeout 300
+          set timeout 90
           spawn bubblewrap init --manifest=https://tawjihipalestine.vercel.app/manifest.json --directory=android
           expect {
-            -re {(?i)Domain:} { send "\\r"; exp_continue }
-            -re {(?i)URL path:} { send "\\r"; exp_continue }
-            -re {(?i)Application name:} { send "\\r"; exp_continue }
-            -re {(?i)Short name:} { send "توجيهي\\r"; exp_continue }
-            -re {(?i)Application ID:} { send "ps.tawjihipalestine.app\\r"; exp_continue }
-            -re {(?i)Starting version code} { send "\\r"; exp_continue }
-            -re {(?i)Display mode:} { send "\\r"; exp_continue }
-            -re {(?i)Orientation:} { send "\\r"; exp_continue }
-            -re {(?i)Status bar color:} { send "\\r"; exp_continue }
-            -re {(?i)Splash screen color:} { send "\\r"; exp_continue }
-            -re {(?i)Maskable icon URL:} { send "\\r"; exp_continue }
-            -re {(?i)Monochrome icon URL:} { send "\\r"; exp_continue }
-            -re {(?i)Icon URL:} { send "https://tawjihipalestine.vercel.app/favicon.png\\r"; exp_continue }
-            -re {(?i)Include support for Play Billing} { send "\\r"; exp_continue }
-            -re {(?i)Request geolocation permission} { send "\\r"; exp_continue }
-            -re {(?i)Key store location:} { send "\\r"; exp_continue }
-            -re {(?i)Key name:} { send "\\r"; exp_continue }
-            -re {(?i)Do you want to create one now} { send "\\r"; exp_continue }
-            -re {(?i)First and Last names} { send "Tawjihi Palestine\\r"; exp_continue }
-            -re {(?i)Organizational Unit} { send "Education\\r"; exp_continue }
-            -re {(?i)Organization \(eg: Company Name\)} { send "Tawjihi Palestine\\r"; exp_continue }
-            -re {(?i)Country \(2 letter code\)} { send "PS\\r"; exp_continue }
-            -re {(?i)Password for the Key Store:} { send "$env(KEY_PASSWORD)\\r"; exp_continue }
-            -re {(?i)Password for the Key:} { send "$env(KEY_PASSWORD)\\r"; exp_continue }
+            -re {(?i)Domain:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)URL path:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Application name:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Short name:} { send "توجيهي\\r"; exp_continue -continue_timer }
+            -re {(?i)Application ID:} { send "ps.tawjihipalestine.app\\r"; exp_continue -continue_timer }
+            -re {(?i)Starting version code} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Display mode:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Orientation:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Status bar color:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Splash screen color:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Maskable icon URL:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Monochrome icon URL:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Icon URL:} { send "https://tawjihipalestine.vercel.app/favicon.png\\r"; exp_continue -continue_timer }
+            -re {(?i)Include support for Play Billing} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Request geolocation permission} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Key store location:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Key name:} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)Do you want to create one now} { send "\\r\\n"; exp_continue -continue_timer }
+            -re {(?i)First and Last names} { send "Tawjihi Palestine\\r"; exp_continue -continue_timer }
+            -re {(?i)Organizational Unit} { send "Education\\r"; exp_continue -continue_timer }
+            -re {(?i)Organization \(eg: Company Name\)} { send "Tawjihi Palestine\\r"; exp_continue -continue_timer }
+            -re {(?i)Country \(2 letter code\)} { send "PS\\r"; exp_continue -continue_timer }
+            -re {(?i)Password for the Key Store:} { send "$env(KEY_PASSWORD)\\r"; exp_continue -continue_timer }
+            -re {(?i)Password for the Key:} { send "$env(KEY_PASSWORD)\\r"; exp_continue -continue_timer }
             eof
           }
           set result [wait]
