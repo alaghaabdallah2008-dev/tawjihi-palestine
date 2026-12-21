@@ -95,8 +95,6 @@ jobs:
           send -- "\r"
           expect -re {\?\s*Monochrome icon URL:}
           send -- "\r"
-          expect -re {\?\s*Include app shortcuts\?}
-          send -- "\r"
           expect -re {\?\s*Include support for Play Billing\?}
           send -- "\r"
           expect -re {\?\s*Request geolocation permission\?}
