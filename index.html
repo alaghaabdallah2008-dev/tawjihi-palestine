@@ -1501,6 +1501,29 @@ const plannerPage = { type:'planner', label:'جدول المذاكرة' };
 
 const infoPage = { type:'about' };
 
+const HOME_MENU_ITEMS = [
+  {key:'entry',label:'دخول'},
+  {key:'study-files',label:'ملفات، كراسات، تلخيصات'},
+  {key:'assistant',label:'المساعد الذكي (AI)'},
+  {key:'about',label:'معلومات حول المنصة'},
+  {key:'exams',label:'الامتحانات القائمة الآن'},
+  {key:'inquiries',label:'الأسئلة والاستفسارات'}
+];
+let homeMenuVisibility = Object.fromEntries(HOME_MENU_ITEMS.map(item=>[item.key,true]));
+function homeMenuKey(item){
+  if(item.label==='دخول') return 'entry';
+  return ({'study-files-entry':'study-files','assistant-entry':'assistant','info-entry':'about','exams-entry':'exams','student-inquiries':'inquiries'})[item.type] || null;
+}
+async function loadHomeMenuVisibility(){
+  try{
+    const response=await fetch('/api/home-menu-visibility');
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error||'تعذر تحميل إعدادات القوائم');
+    homeMenuVisibility={...homeMenuVisibility,...(data.visibility||{})};
+    render();
+  }catch(error){console.error('[Tawjihi] تعذر تحميل ظهور القوائم:',error);}
+}
+
 const homePage = pageItem('الرئيسية', [
   { ...dukhoolMenu, label: 'دخول' },
   { type:'study-files-entry', label:'ملفات، كراسات، تلخيصات' },
@@ -2188,7 +2211,8 @@ const ADMIN_DASHBOARD_ACTIONS = [
   {key:'students',icon:'👨‍🎓',label:'الطلاب المسجلون',createNode:node=>({type:'admin-students',label:'الطلاب المسجلون',users:node.users||[]})},
   {key:'files',icon:'📚',label:'إدارة الملفات والملازم',createNode:node=>({type:'admin-study-files',label:'إدارة الملفات والملازم',adminPassword:node.adminPassword})},
   {key:'exams',icon:'📝',label:'إدارة الاختبارات',createNode:node=>({type:'admin-exams',label:'إدارة الاختبارات',adminPassword:node.adminPassword})},
-  {key:'passwords',icon:'🔐',label:'إدارة كلمات مرور المشرفين',createNode:()=>({type:'admin-passwords-entry',label:'إدارة كلمات مرور المشرفين'})}
+  {key:'passwords',icon:'🔐',label:'إدارة كلمات مرور المشرفين',createNode:()=>({type:'admin-passwords-entry',label:'إدارة كلمات مرور المشرفين'})},
+  {key:'menu-visibility',icon:'👁️',label:'إظهار وإخفاء القوائم',createNode:node=>({type:'admin-menu-visibility',label:'إظهار وإخفاء القوائم',adminPassword:node.adminPassword})}
 ];
 
 function render(){
@@ -2214,6 +2238,32 @@ if(node.type === 'assistant-ai'){
   frame.loading='lazy';
   frame.style.cssText='position:fixed;inset:0;display:block;width:100vw;height:100vh;height:100dvh;min-height:100%;border:0;border-radius:0;background:#fff;z-index:99999;';
   main.appendChild(frame);
+  return;
+}
+if(node.type === 'admin-menu-visibility'){
+  const title=document.createElement('div');title.className='page-title';title.textContent='إظهار وإخفاء القوائم';main.appendChild(title);
+  const note=document.createElement('div');note.className='info-note';note.textContent='يمكنك إظهار أو إخفاء أي قائمة من الشاشة الرئيسية للطلاب. الإعداد يُطبّق على جميع الزوار بعد تحديث الصفحة.';main.appendChild(note);
+  const list=document.createElement('div');list.style.cssText='display:grid;gap:12px;';
+  HOME_MENU_ITEMS.forEach(item=>{
+    const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid rgba(201,162,75,.3);border-radius:12px;background:linear-gradient(160deg,#16233d,#101a2e);';
+    const label=document.createElement('strong');label.textContent=item.label;label.style.cssText='font-size:15px;color:#eae3d2;';
+    const toggle=document.createElement('button');toggle.type='button';
+    const updateToggle=()=>{const visible=homeMenuVisibility[item.key]!==false;toggle.textContent=visible?'مفعّلة ✓':'معطّلة';toggle.style.cssText='min-width:104px;padding:9px 12px;border:1px solid '+(visible?'#248653':'#a34a4a')+';border-radius:9px;background:'+(visible?'#e7f6ed':'#fff0f0')+';color:'+(visible?'#17683b':'#9b2929')+';font:inherit;font-weight:800;cursor:pointer;';};
+    updateToggle();
+    toggle.onclick=async()=>{
+      const next=homeMenuVisibility[item.key]===false;
+      toggle.disabled=true;
+      try{
+        const response=await fetch('/api/home-menu-visibility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:node.adminPassword,menuKey:item.key,isVisible:next})});
+        const data=await response.json();
+        if(!response.ok) throw new Error(data.error||'تعذر حفظ الإعداد');
+        homeMenuVisibility[item.key]=next;updateToggle();
+      }catch(error){alert(error.message);}
+      finally{toggle.disabled=false;}
+    };
+    row.append(label,toggle);list.appendChild(row);
+  });
+  main.appendChild(list);
   return;
 }
 if(node.type === 'student-inquiries'){
@@ -2862,6 +2912,10 @@ if(node.type === 'admin-data-entry'){
   list.className='menu-list';
 
   (node.children||[]).forEach(child=>{
+    if(node===homePage){
+      const menuKey=homeMenuKey(child);
+      if(menuKey && homeMenuVisibility[menuKey]===false) return;
+    }
     if(child.type === 'note'){
       const p = document.createElement('div');
       p.className='placeholder';
@@ -3290,6 +3344,7 @@ supabase.auth.onAuthStateChange(function (_event, session) {
 <script>
 
   loadMenuFromSupabase();
+  loadHomeMenuVisibility();
 </script>
 </body>
 </html>
