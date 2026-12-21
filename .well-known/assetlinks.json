@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ps.tawjihipalestine.app",
+      "sha256_cert_fingerprints": ["2D:00:8C:82:8A:99:F5:74:B1:3E:30:45:1E:50:AE:BF:FD:5E:02:F9:D3:19:28:9D:0C:E3:5E:58:C4:AD:2D:5D"]
+    }
+  }
+]
