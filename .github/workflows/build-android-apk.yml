@@ -13,7 +13,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: tawjihipalestine-android-v5-${{ github.ref }}
+  group: tawjihipalestine-android-v6-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -65,7 +65,9 @@ jobs:
           echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
           export KEY_PASSWORD
           cat > /tmp/init-twa.exp <<'EXPECT'
-          set timeout 120
+          log_file -a /tmp/bubblewrap-init.log
+          log_user 1
+          set timeout 45
           spawn bubblewrap init --manifest=https://tawjihipalestine.vercel.app/manifest.json --directory=android
           expect -re {Domain:}
           send "\r"
@@ -120,6 +122,7 @@ jobs:
           exit [lindex $result 3]
           EXPECT
           expect /tmp/init-twa.exp
+          test -s /tmp/bubblewrap-init.log || true
 
       - name: Build and sign Android APK
         shell: bash
@@ -138,9 +141,19 @@ jobs:
           keytool -printcert -jarfile ../android-output/tawjihi-palestine.apk | grep SHA256 > ../android-output/signing-fingerprint.txt
 
       - name: Upload APK and domain verification file
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: tawjihi-palestine-android
           path: android-output/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload initialization diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-diagnostics
+          path: /tmp/bubblewrap-init.log
+          if-no-files-found: ignore
+          retention-days: 7
