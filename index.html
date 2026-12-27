@@ -1125,31 +1125,6 @@ const dukhoolMenu = pageItem('دخول', [
   eexams,
   linkItem('الرزم التعليمية لطلاب قطاع غزة', 'https://elearn.edu.ps/edu-packs-gaza/#12'),
   linkItem('حلول الرزم التعليمية لطلاب قطاع غزة', 'https://drive.google.com/drive/folders/1xI_Zi56wIaYyJmARUYv_jKGoeqAPSzaJ'),
-  pageItem('ملازم وكراسات وتلاخيص (كل ما يلزمك متوفر هنا)', [
-    linkItem('التجميعة الشاملة لكل ما يلزم الطالب', 'https://drive.google.com/drive/folders/1SeZUi_kejP81vLJtsnFfg4dd4LOYt5N8'),
-    pageItem('تجميعة دوسيات مواد توجيهي', [
-      pageItem('الفرع العلمي', [
-        linkItem('فيزياء', 'https://drive.google.com/drive/folders/102GPTcB23JyzbbyFuX77AtxpNeHvEcnm'),
-        linkItem('كيمياء', 'https://drive.google.com/drive/folders/1pWLqt-Xd_K4g1LyOUUz24MYGlqj3wizF'),
-        linkItem('أحياء', 'https://drive.google.com/drive/folders/1-fQKXsQykTRVnFFxuVrRrrepweZwnqPt'),
-      ]),
-      pageItem('الفرع الأدبي', [
-        linkItem('تاريخ', 'https://drive.google.com/drive/folders/1j31uAkPgE5GTsej9T9TGIwlBw7ggBzam'),
-        linkItem('جغرافيا', 'https://drive.google.com/drive/folders/1_12OBQt8-Gj32o1Fh_sKyMsp2S-ecj4A'),
-        linkItem('ثقافة', 'https://drive.google.com/drive/folders/1mryG5xJpM5Y_d590SMYVx_PA3wNSwDfb'),
-        linkItem('عربي - الكتاب الثاني', 'https://drive.google.com/drive/folders/1VLdKjiLJY0vDF9iMfcxvrK7N0A791rbL'),
-        linkItem('انجليزي - الكتاب الثاني', 'https://drive.google.com/drive/folders/1s9f5efDzXtl8d13nEMVYTwH-0drZHOaV'),
-      ]),
-      pageItem('المواد المشتركة بين الفروع', [
-        linkItem('عربي', 'https://drive.google.com/drive/folders/1IV32-3t-g4o-aINkpjx0u6fuZZUPJKsT'),
-        linkItem('انجليزي', 'https://drive.google.com/drive/folders/1y-MNRH6NOAVTp56DpKfMiLZ3YEZUGouq'),
-        linkItem('دين', 'https://drive.google.com/drive/folders/10LZ_uu607ciTvqQ_pcHOEskKVh93I1Cv'),
-        linkItem('تكنولوجيا علمي وصناعي', 'https://drive.google.com/drive/folders/1xaCINwjfDhglcWujm7NoAIfANykRcVaN'),
-        linkItem('تكنولوجيا أدبي وشرعي وتجاري', 'https://drive.google.com/drive/folders/1cRjS7720o280cuBFcGkN_9IWOgfiGhLY'),
-        linkItem('رياضيات علمي وصناعي', 'https://drive.google.com/drive/folders/1V-cp6-JS0zKLGFY08TE4w35XZUbTzwJ5'),
-        linkItem('رياضيات أدبي وشرعي', 'https://drive.google.com/drive/folders/1vBEWUW7Ds7T0_xhHud-ME3M__sxzcyr5'),
-      ]),
-    ]),
   ]),
 ]);
 
@@ -1508,7 +1483,6 @@ const infoPage = { type:'about' };
 
 const HOME_MENU_ITEMS = [
   {key:'entry',label:'دخول'},
-  {key:'study-files',label:'ملفات، كراسات، تلخيصات'},
   {key:'assistant',label:'المساعد الذكي (AI)'},
   {key:'about',label:'معلومات حول المنصة'},
   {key:'exams',label:'الامتحانات القائمة الآن'},
@@ -1517,7 +1491,7 @@ const HOME_MENU_ITEMS = [
 let homeMenuVisibility = Object.fromEntries(HOME_MENU_ITEMS.map(item=>[item.key,true]));
 function homeMenuKey(item){
   if(item.label==='دخول') return 'entry';
-  return ({'study-files-entry':'study-files','assistant-entry':'assistant','info-entry':'about','exams-entry':'exams','student-inquiries':'inquiries'})[item.type] || null;
+  return ({'assistant-entry':'assistant','info-entry':'about','exams-entry':'exams','student-inquiries':'inquiries'})[item.type] || null;
 }
 async function loadHomeMenuVisibility(){
   try{
@@ -1531,7 +1505,6 @@ async function loadHomeMenuVisibility(){
 
 const homePage = pageItem('الرئيسية', [
   { ...dukhoolMenu, label: 'دخول' },
-  { type:'study-files-entry', label:'ملفات، كراسات، تلخيصات' },
   { type:'assistant-entry', label:'المساعد الذكي (AI)' },
   { type:'info-entry', label:'معلومات حول المنصة' },
   { type:'exams-entry', label:'الامتحانات القائمة الآن' },
@@ -2214,7 +2187,6 @@ const stack = [homePage];
 const ADMIN_DASHBOARD_ACTIONS = [
   {key:'inquiries',icon:'💬',label:'استفسارات الطلاب',createNode:node=>({type:'admin-inquiries',label:'استفسارات الطلاب',adminPassword:node.adminPassword})},
   {key:'students',icon:'👨‍🎓',label:'الطلاب المسجلون',createNode:node=>({type:'admin-students',label:'الطلاب المسجلون',users:node.users||[]})},
-  {key:'files',icon:'📚',label:'إدارة الملفات والملازم',createNode:node=>({type:'admin-study-files',label:'إدارة الملفات والملازم',adminPassword:node.adminPassword})},
   {key:'exams',icon:'📝',label:'إدارة الاختبارات',createNode:node=>({type:'admin-exams',label:'إدارة الاختبارات',adminPassword:node.adminPassword})},
   {key:'passwords',icon:'🔐',label:'إدارة كلمات مرور المشرفين',createNode:()=>({type:'admin-passwords-entry',label:'إدارة كلمات مرور المشرفين'})},
   {key:'menu-visibility',icon:'👁️',label:'إظهار وإخفاء القوائم',createNode:node=>({type:'admin-menu-visibility',label:'إظهار وإخفاء القوائم',adminPassword:node.adminPassword})}
@@ -2305,184 +2277,6 @@ if(node.type === 'admin-dashboard'){
     const empty=document.createElement('div');empty.className='placeholder';empty.textContent='لم يتم تخصيص أي أيقونات لهذا الحساب بعد. راجع مالك المنصة لتحديد الصلاحيات.';actionBar.appendChild(empty);
   }
   main.appendChild(actionBar);
-  return;
-}
-if(node.type === 'study-files' || node.type === 'admin-study-files'){
-  const isAdmin=node.type==='admin-study-files';
-  const title=document.createElement('div');title.className='page-title';title.textContent=isAdmin?'إدارة الملفات والملازم':'ملفات مرفقة من المنصة';main.appendChild(title);
-  const wrap=document.createElement('div');wrap.style.cssText='max-width:760px;margin:0 auto;';
-  const search=document.createElement('input');search.type='search';search.placeholder='🔎 ابحث باسم الملزمة أو المادة...';search.style.cssText='width:100%;padding:14px;border:1px solid #c9a24b;border-radius:12px;margin-bottom:16px;font:inherit;box-sizing:border-box;';
-  let files=[];
-  const list=document.createElement('div');list.style.cssText='display:grid;gap:12px;';
-  let uploadPanel=null;
-  let filesCount=null;
-  if(isAdmin){
-    uploadPanel=document.createElement('div');uploadPanel.className='about-text';uploadPanel.style.cssText='padding:16px;margin-bottom:18px;';
-    const label=document.createElement('strong');label.textContent='إضافة ملف جديد';
-    filesCount=document.createElement('div');filesCount.textContent='عدد الملفات الموجودة: جارٍ التحميل...';filesCount.style.cssText='margin:8px 0 14px;padding:10px 12px;border:1px solid rgba(201,162,75,.35);border-radius:9px;color:#e8c977;font-weight:bold;font-size:14px;';
-    const fileTitle=document.createElement('input');fileTitle.placeholder='اسم الملف أو الملزمة';fileTitle.style.cssText='display:block;width:100%;padding:12px;margin:10px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
-    const category=document.createElement('input');category.placeholder='المادة أو التصنيف (مثلاً: كيمياء)';category.style.cssText='display:block;width:100%;padding:12px;margin:10px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
-    fileTitle.placeholder='اسم موحّد للملفات (اختياري)';
-    const picker=document.createElement('input');picker.type='file';picker.multiple=true;picker.accept='.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp';picker.style.cssText='display:block;width:100%;margin:12px 0;font:inherit;';
-    const pickerHint=document.createElement('div');pickerHint.textContent='يمكنك اختيار عدة ملفات مرة واحدة (حتى 50 ميغابايت لكل ملف).';pickerHint.style.cssText='font-size:12px;color:#a7a695;margin-top:-5px;';
-    const upload=document.createElement('button');upload.type='button';upload.textContent='رفع الملفات المحددة';upload.style.cssText='padding:12px 20px;border:0;border-radius:9px;background:#172943;color:#e8c977;font:inherit;font-weight:bold;cursor:pointer;';
-    const status=document.createElement('div');status.style.cssText='margin-top:10px;font-weight:bold;white-space:pre-line;';
-    uploadPanel.append(label,filesCount,fileTitle,category,picker,pickerHint,upload,status);
-    upload.onclick=async()=>{
-      const selected=Array.from(picker.files||[]);
-      if(!selected.length){status.textContent='اختر ملفًا واحدًا على الأقل.';return;}
-      const tooLarge=selected.find(f=>f.size>50*1024*1024);
-      if(tooLarge){status.textContent='الملف "'+tooLarge.name+'" يتجاوز الحد الأقصى وهو 50 ميغابايت.';return;}
-      upload.disabled=true;picker.disabled=true;fileTitle.disabled=true;category.disabled=true;
-      let completed=0;const errors=[];
-      try{
-        for(let i=0;i<selected.length;i++){
-          const f=selected[i];
-          const baseTitle=fileTitle.value.trim();
-          const withoutExt=f.name.replace(/\.[^.]+$/,'');
-          const displayTitle=baseTitle?(selected.length>1?baseTitle+' - '+withoutExt:baseTitle):withoutExt;
-          status.textContent='جارٍ رفع الملف '+(i+1)+' من '+selected.length+': '+f.name+' (0%)';
-          const meta={title:displayTitle,category:category.value.trim()||'عام',fileName:f.name,mime:f.type||'application/octet-stream',size:f.size};
-          const prepare=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'upload-url',adminPassword:node.adminPassword,...meta})});
-          const prepared=await prepare.json();if(!prepare.ok)throw new Error(prepared.error||'تعذر تجهيز رفع الملف '+f.name);
-          await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('PUT',prepared.uploadUrl,true);xhr.setRequestHeader('Content-Type',meta.mime);xhr.setRequestHeader('x-upsert','false');xhr.upload.onprogress=e=>{if(e.lengthComputable){const pct=Math.round(e.loaded/e.total*100);status.textContent='جارٍ رفع الملف '+(i+1)+' من '+selected.length+': '+f.name+' ('+pct+'%)';}};xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error('فشل رفع '+f.name+' إلى التخزين (HTTP '+xhr.status+'): '+String(xhr.responseText||'').slice(0,250)));xhr.onerror=()=>reject(new Error('انقطع الاتصال أثناء رفع '+f.name));xhr.onabort=()=>reject(new Error('تم إلغاء رفع '+f.name));xhr.send(f);});
-          const finish=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'complete-upload',adminPassword:node.adminPassword,path:prepared.path,...meta})});
-          const data=await finish.json();if(!finish.ok)throw new Error(data.error||'تم رفع '+f.name+' لكن تعذر حفظ بياناته.');
-          completed++;
-        }
-        fileTitle.value='';category.value='';picker.value='';
-        status.textContent='تم رفع '+completed+' من '+selected.length+' ملفات وإضافتها لقائمة الطلاب بنجاح.';
-        await loadFiles();
-      }catch(e){status.textContent='تم رفع '+completed+' من '+selected.length+' ملفات.\n'+(e.message||'حدث خطأ أثناء الرفع.');if(completed)await loadFiles();}
-      finally{upload.disabled=false;picker.disabled=false;fileTitle.disabled=false;category.disabled=false;upload.textContent='رفع الملفات المحددة';}
-    };
-
-    const driveSection=document.createElement('div');
-    driveSection.style.cssText='border-top:1px solid rgba(201,162,75,.35);margin-top:20px;padding-top:18px;';
-    const driveTitle=document.createElement('strong');driveTitle.textContent='استيراد ملفات PDF من Google Drive';
-    const driveHint=document.createElement('div');driveHint.textContent='اعرض ملفات PDF الموجودة في المجلد العام، ثم اختر ما تريد نقله إلى ملفات المنصة.';driveHint.style.cssText='font-size:12px;color:#a7a695;margin:7px 0 10px;';
-    const driveFolder=document.createElement('input');driveFolder.value='1SeZUi_kejP81vLJtsnFfg4dd4LOYt5N8';driveFolder.placeholder='معرّف مجلد Google Drive';driveFolder.style.cssText='display:block;width:100%;padding:12px;margin:8px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;direction:ltr;';
-    const driveCategory=document.createElement('input');driveCategory.placeholder='تصنيف ملفات Drive (مثلاً: فيزياء)';driveCategory.value=category.value.trim();driveCategory.style.cssText='display:block;width:100%;padding:12px;margin:8px 0;border-radius:9px;border:1px solid #c9a24b;font:inherit;box-sizing:border-box;';
-    const driveLoad=document.createElement('button');driveLoad.type='button';driveLoad.textContent='عرض ملفات PDF في المجلد';driveLoad.style.cssText='padding:11px 16px;border:0;border-radius:9px;background:#172943;color:#e8c977;font:inherit;font-weight:bold;cursor:pointer;';
-    const driveList=document.createElement('div');driveList.style.cssText='display:grid;gap:7px;margin-top:12px;max-height:300px;overflow:auto;';
-    const driveStatus=document.createElement('div');driveStatus.style.cssText='margin-top:9px;font-weight:bold;white-space:pre-line;';
-    const driveImport=document.createElement('button');driveImport.type='button';driveImport.textContent='استيراد الملفات المحددة';driveImport.disabled=true;driveImport.style.cssText='padding:11px 16px;margin-top:10px;border:0;border-radius:9px;background:#c9a24b;color:#172943;font:inherit;font-weight:bold;cursor:pointer;';
-    const driveStop=document.createElement('button');driveStop.type='button';driveStop.textContent='إيقاف الاستيراد';driveStop.disabled=true;driveStop.style.cssText='padding:11px 16px;margin:10px 0 0 8px;border:1px solid #c96b6b;border-radius:9px;background:transparent;color:#e08b8b;font:inherit;font-weight:bold;cursor:pointer;';
-    let driveStopRequested=false;
-    let driveFiles=[];
-    driveLoad.onclick=async()=>{
-      const folderId=driveFolder.value.trim();
-      if(!folderId){driveStatus.textContent='أدخل معرّف مجلد Google Drive.';return;}
-      driveLoad.disabled=true;driveImport.disabled=true;driveStatus.textContent='جارٍ قراءة ملفات المجلد...';driveList.replaceChildren();
-      const scanController=new AbortController();
-      const scanTimeout=setTimeout(()=>scanController.abort(),75000);
-      try{
-        const response=await fetch('/api/import-drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',adminPassword:node.adminPassword,folderId}),signal:scanController.signal});
-        const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر قراءة المجلد.');
-        driveFiles=data.files||[];driveList.replaceChildren();
-        if(!driveFiles.length){driveStatus.textContent='لم يتم العثور على ملفات PDF مباشرة داخل هذا المجلد.';return;}
-        const selectAllLabel=document.createElement('label');selectAllLabel.style.cssText='display:flex;align-items:center;gap:8px;padding:8px;background:rgba(201,162,75,.10);border-radius:8px;font-weight:bold;';
-        const selectAll=document.createElement('input');selectAll.type='checkbox';selectAll.checked=true;
-        const selectAllText=document.createElement('span');selectAllText.textContent='تحديد الكل ('+driveFiles.length+')';selectAllLabel.append(selectAll,selectAllText);driveList.appendChild(selectAllLabel);
-        const checks=[];
-        driveFiles.forEach(file=>{
-          const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px;border:1px solid rgba(201,162,75,.2);border-radius:8px;';
-          const check=document.createElement('input');check.type='checkbox';check.checked=Number(file.size||0)<=50*1024*1024;check.disabled=Number(file.size||0)>50*1024*1024;
-          const name=document.createElement('span');name.textContent=file.name+' ('+(Number(file.size||0)/1024/1024).toFixed(2)+' MB)';name.style.cssText='font-size:13px;overflow-wrap:anywhere;';
-          if(check.disabled){name.style.color='#e08b8b';name.textContent+=' — أكبر من 50 MB';}
-          row.append(check,name);driveList.appendChild(row);checks.push(check);check.addEventListener('change',()=>{selectAll.checked=checks.every(x=>x.checked||x.disabled);driveImport.disabled=!checks.some(x=>x.checked);});
-        });
-        selectAll.addEventListener('change',()=>{checks.forEach(x=>{if(!x.disabled)x.checked=selectAll.checked;});driveImport.disabled=!checks.some(x=>x.checked);});
-        driveImport.disabled=!checks.some(x=>x.checked);
-        driveStatus.textContent='تم العثور على '+driveFiles.length+' ملف PDF. أزل التحديد عن أي ملف لا تريد استيراده.';
-      }catch(e){
-        driveStatus.textContent=e.name==='AbortError'
-          ?'انتهت مهلة قراءة المجلد بعد 75 ثانية. قد يكون المجلد كبيرًا أو أن Google Drive لم يستجب؛ جرّب مجلدًا فرعيًا أصغر أو أعد المحاولة.'
-          :(e.message||'حدث خطأ أثناء قراءة Google Drive.');
-      }finally{
-        clearTimeout(scanTimeout);
-        driveLoad.disabled=false;
-      }
-    };
-    driveImport.onclick=async()=>{
-      const selected=Array.from(driveList.querySelectorAll('label input[type="checkbox"]')).slice(1).map((check,i)=>check.checked?driveFiles[i]:null).filter(Boolean);
-      if(!selected.length){driveStatus.textContent='حدد ملفًا واحدًا على الأقل.';return;}
-      driveImport.disabled=true;driveLoad.disabled=true;driveFolder.disabled=true;driveCategory.disabled=true;
-      driveStopRequested=false;driveStop.disabled=false;driveImport.textContent='جارٍ الاستيراد...';
-      let imported=0,skipped=0,failed=[],processed=0;
-      try{
-        for(let i=0;i<selected.length;i++){
-          const file=selected[i];driveStatus.textContent='جارٍ استيراد '+(i+1)+' من '+selected.length+': '+file.name;
-          try{
-            const response=await fetch('/api/import-drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'import',adminPassword:node.adminPassword,folderId:driveFolder.value.trim(),fileId:file.id,fileName:file.name,size:file.size,category:driveCategory.value.trim()||'عام'})});
-            const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر الاستيراد');
-            if(data.alreadyImported)skipped++;else imported++;
-          }catch(e){failed.push(file.name+': '+e.message);}
-          processed++;
-          if(driveStopRequested)break;
-        }
-        const stopped=driveStopRequested&&processed<selected.length;
-        driveStatus.textContent=(stopped?'تم إيقاف الاستيراد بناءً على طلبك. ':'انتهت محاولة الاستيراد. ')
-          +'أُضيف '+imported+' ملف، وتم تجاوز '+skipped+' ملف سبق استيراده.'
-          +(stopped?'\\nيمكنك إعادة عرض الملفات وبدء الاستيراد مرة أخرى؛ الملفات المحفوظة ستُتجاوز تلقائيًا ويُستكمل الباقي.':'')
-          +(failed.length?'\\nتعذر استيراد '+failed.length+' ملف:\\n'+failed.join('\\n'):'');
-        await loadFiles();
-      }finally{
-        driveStop.disabled=true;driveImport.disabled=false;driveImport.textContent='استيراد الملفات المحددة';
-        driveLoad.disabled=false;driveFolder.disabled=false;driveCategory.disabled=false;
-      }
-    };
-    driveStop.onclick=()=>{driveStopRequested=true;driveStop.disabled=true;driveStatus.textContent='سيتم إيقاف الاستيراد بعد انتهاء الملف الجاري...';};
-    driveSection.append(driveTitle,driveHint,driveFolder,driveCategory,driveLoad,driveList,driveImport,driveStop,driveStatus);
-    uploadPanel.appendChild(driveSection);
-  }
-  // للمشرف: أدوات إضافة الملفات أولاً، ثم البحث وقائمة الملفات المرفقة أسفلها.
-  if(isAdmin)wrap.appendChild(uploadPanel);
-  wrap.appendChild(search);
-  wrap.appendChild(list);
-  const renderFiles=()=>{
-    list.innerHTML='';
-    const term=search.value.trim().toLocaleLowerCase();
-    const filtered=files.filter(f=>(f.title+' '+f.category+' '+f.file_name).toLocaleLowerCase().includes(term));
-    if(!filtered.length){const empty=document.createElement('div');empty.className='placeholder';empty.textContent=term?'لا توجد ملفات تطابق البحث.':'لا توجد ملفات مضافة حاليًا.';list.appendChild(empty);return;}
-    const groups=new Map();filtered.forEach(f=>{const k=f.category||'عام';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(f);});
-    groups.forEach((items,group)=>{
-      const heading=document.createElement('div');heading.style.cssText='color:#e8c977;font-weight:900;font-size:17px;margin:14px 2px 0;';heading.textContent=group;list.appendChild(heading);
-      items.forEach(f=>{
-        const card=document.createElement('div');card.style.cssText='display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:15px;border:1px solid rgba(201,162,75,.35);border-radius:13px;background:linear-gradient(160deg,#16233d,#101a2e);';
-        const info=document.createElement('div');info.style.cssText='flex:1;min-width:160px;';
-        const name=document.createElement('strong');name.textContent=f.title;name.style.color='#e8c977';
-        const meta=document.createElement('div');meta.style.cssText='font-size:12px;color:#a7a695;margin-top:5px;';meta.textContent=f.file_name+' · '+(f.file_size/1024).toFixed(0)+' KB';
-        info.append(name,meta);
-        const open=document.createElement('button');open.type='button';open.textContent='⬇ تحميل مباشر';open.style.cssText='padding:9px 13px;border:0;border-radius:8px;background:#c9a24b;color:#172943;font:inherit;font-weight:bold;cursor:pointer;';
-        open.onclick=async()=>{
-          open.disabled=true;open.textContent='جارٍ تجهيز الملف...';
-          try{
-            if(!f.url){
-              const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'download-url',id:f.id})});
-              const data=await response.json();if(!response.ok||!data.url)throw new Error(data.error||'تعذر تجهيز رابط الملف');
-              f.url=data.url;
-            }
-            // Start the download in the current page without opening another tab.
-            window.location.href=f.url;
-          }catch(e){alert(e.message||'تعذر تحميل الملف.');}
-          finally{open.disabled=false;open.textContent='⬇ تحميل مباشر';}
-        };
-        card.append(info,open);
-        if(isAdmin){
-          const edit=document.createElement('button');edit.type='button';edit.textContent='تعديل الاسم';edit.style.cssText='padding:9px 13px;border:0;border-radius:8px;background:#31577b;color:white;font:inherit;cursor:pointer;';
-          edit.onclick=async()=>{const next=prompt('اكتب الاسم الذي سيظهر للطلاب:',f.title||'');if(next===null)return;const title=next.trim();if(!title){alert('اسم الملف لا يمكن أن يكون فارغًا.');return;}edit.disabled=true;try{const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'rename',adminPassword:node.adminPassword,id:f.id,title})});const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر تعديل الاسم');f.title=data.title||title;renderFiles();}catch(e){alert(e.message);}finally{edit.disabled=false;}};
-          card.appendChild(edit);
-          const del=document.createElement('button');del.type='button';del.textContent='حذف';del.style.cssText='padding:9px 13px;border:0;border-radius:8px;background:#a52a2a;color:white;font:inherit;cursor:pointer;';del.onclick=async()=>{if(!confirm('هل تريد حذف هذا الملف؟'))return;del.disabled=true;try{const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',adminPassword:node.adminPassword,id:f.id})});const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر الحذف');await loadFiles();}catch(e){alert(e.message);}finally{del.disabled=false;}};card.appendChild(del);}
-        list.appendChild(card);
-      });
-    });
-  };
-  const loadFiles=async()=>{list.innerHTML='<div class="placeholder">جارٍ تحميل الملفات...</div>';try{const response=await fetch('/api/study-files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});const data=await response.json();if(!response.ok)throw new Error(data.error||'تعذر تحميل الملفات');files=data.files||[];if(isAdmin)filesCount.textContent='عدد الملفات الموجودة: '+files.length;renderFiles();}catch(e){list.innerHTML='';const error=document.createElement('div');error.className='warn-note';error.textContent=e.message;list.appendChild(error);}};
-  search.addEventListener('input',renderFiles);main.appendChild(wrap);loadFiles();return;
-}
-if(node.type === 'admin-inquiries'){
-  renderAdminInquiries(main, node.adminPassword);
   return;
 }
 if(node.type === 'admin-exams'){renderAdminExams(main,node.adminPassword);return;}
@@ -2943,14 +2737,6 @@ if(node.type === 'admin-data-entry'){
       a.rel='noopener noreferrer';
       a.innerHTML = `<span class="label"><span class="dot"></span>${child.label}</span><span class="arrow">↗</span>`;
       list.appendChild(a);
-      return;
-    }
-    if(child.type === 'study-files-entry'){
-      const el=document.createElement('div');
-      el.className='menu-item';
-      el.innerHTML='<span class="label"><span class="dot"></span>'+child.label+'</span><span class="arrow">‹</span>';
-      el.onclick=()=>{stack.push({type:'study-files',label:child.label});render();};
-      list.appendChild(el);
       return;
     }
     if(child.type === 'assistant-entry'){
